@@ -1,0 +1,57 @@
+-- =============================================================================
+-- FILE: backend/schema.sql
+-- LAYER: Infrastructure (Database Schema) + Security (RLS) + Audit Triggers
+-- RUN ORDER: 1st in Supabase SQL Editor
+-- USER STORIES: S3-01, AUTH-1, DRV-1, STN-1, STN-6, DSH-4, all data entities
+-- =============================================================================
+--
+-- SECTION 1 — ENUMS (Phase 2 Section 8.4 Class Diagram)
+--   - account_status     : Active, Suspended, Deactivated
+--   - user_role          : Driver, SystemAdmin
+--   - connector_type     : Type2, CCS2, CHAdeMO, GBT
+--   - current_type       : AC, DC
+--   - station_status     : Active, Inactive, Maintenance
+--   - charger_status     : Available, Reserved, Occupied, OutOfService
+--   - reservation_status : Confirmed, CheckedIn, Completed, Cancelled, Expired
+--   - payment_status     : Pending, Paid, Failed
+--   - report_type        : Daily, Weekly, Monthly
+--
+-- SECTION 2 — TABLES (All 15 Class Diagram Entities)
+--   1.  users (id -> auth.users, role, full_name, email, phone, account_status)
+--   2.  vehicles (vehicle_id, driver_id, plate_number, connector_type, battery_capacity, is_default)
+--   3.  payment_methods (payment_method_id, driver_id, payment_token, label, last4, is_default)
+--   4.  stations (station_id, name, address, latitude, longitude, status)
+--   5.  chargers (charger_id, station_id, port_id, connector_type, current_type,
+--                 price_per_kwh, status, is_flagged, flag_notes, last_heartbeat_at)
+--   6.  favorite_stations (driver_id, station_id) -- [SRC-6, 1-low]
+--   7.  reservations (reservation_id, driver_id, charger_id, vehicle_id, start_time, end_time,
+--                     check_in_deadline, status, quoted_price_per_kwh, booking_reference)
+--   8.  charging_sessions (session_id, reservation_id nullable, driver_id, charger_id, started_at,
+--                          ended_at, energy_delivered_kwh, price_per_kwh_applied, total_cost)
+--   9.  payments (payment_id, session_id, payment_method_id, amount, status, paid_at,
+--                 payment_reference UNIQUE)
+--   10. receipts (receipt_id, payment_id UNIQUE, issued_at)
+--   11. charger_status_events (event_id, charger_id, reported_status, energy_kwh_reading, received_at)
+--   12. station_change_logs (change_id, station_id, admin_id, changed_at, change_type, old_value, new_value)
+--   13. charger_change_logs (change_id, charger_id, admin_id, changed_at, change_type, old_value, new_value)
+--   14. reports (report_id, admin_id, report_type, period_start, period_end, generated_at,
+--                total_sessions, total_energy_kwh, total_revenue, utilization_rate,
+--                reservation_count, cancellation_count)
+--   (Note: Driver & SystemAdmin inherit from User via `users.role`.)
+--
+-- SECTION 3 — INDEXES & CONSTRAINTS (NFR-4 < 3s & RSV-1 integrity)
+--   - Index chargers(station_id, status) and reservations(charger_id, start_time, end_time).
+--   - Optional: enable `btree_gist` + EXCLUDE constraint to prevent overlapping active bookings.
+--
+-- SECTION 4 — ROW LEVEL SECURITY (RLS) POLICIES [AUTH-1, DRV-1, DSH-4]
+--   - Helper functions: is_admin(), is_active_user() (blocks Suspended/Deactivated users).
+--   - Drivers: read/write ONLY their own vehicles, payment_methods, favorites; read stations/chargers;
+--     read their own reservations, sessions, payments, receipts.
+--   - SystemAdmins: full CRUD on stations/chargers/flags and users.account_status;
+--     READ-ONLY access to change logs (no UPDATE/DELETE on audit tables!).
+--
+-- SECTION 5 — AUDIT TRIGGERS [STN-6, DSH-4]
+--   - AFTER INSERT/UPDATE/DELETE on stations -> insert into station_change_logs.
+--   - AFTER INSERT/UPDATE/DELETE on chargers -> insert into charger_change_logs.
+--   - AFTER UPDATE of users.account_status   -> record admin suspension/reactivation audit entry.
+-- =============================================================================

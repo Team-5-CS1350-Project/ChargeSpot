@@ -1,0 +1,49 @@
+-- =============================================================================
+-- FILE: backend/rpc_functions.sql
+-- LAYER: Business Logic (Server-Side Transactional RPCs & Analytics)
+-- RUN ORDER: 2nd in Supabase SQL Editor
+-- USER STORIES: RSV-1/4/5/6, CHG-1..5, CHG-8, IOT-1/3, DSH-1..3, RPT-1..3
+-- =============================================================================
+--
+-- 1. RESERVATIONS (Atomic Transactions — Phase 2 Sec 7.2 & 8.3)
+--   - rpc_reserve_slot(p_charger_id, p_vehicle_id, p_start_time, p_end_time) [RSV-1]
+--       Lock charger row (FOR UPDATE) -> check active driver, charger != OutOfService,
+--       connector match, no overlapping Confirmed/CheckedIn booking -> save quoted_price_per_kwh,
+--       check_in_deadline (e.g. start + 15m), unique booking_reference. Rollback on conflict.
+--   - rpc_modify_reservation(p_reservation_id, p_new_charger_id, p_new_start, p_new_end) [RSV-5]
+--       Atomically lock & reserve new slot and release old slot; conflict preserves original.
+--   - rpc_cancel_reservation(p_reservation_id) [RSV-4]
+--       Verify owner & eligible status -> mark 'Cancelled' so slot is bookable again.
+--   - rpc_expire_no_show_reservations() [RSV-6]
+--       Mark overdue 'Confirmed' reservations past check_in_deadline as 'Expired'.
+--       Also auto-end active sessions whose booked window ended [CHG-3].
+--
+-- 2. CHARGING, SIMULATOR & BILLING
+--   - rpc_check_in_reservation(p_booking_reference) [CHG-1]
+--       Verify owner, status='Confirmed', within allowed window -> mark CheckedIn,
+--       charger Occupied, create charging_sessions copying quoted_price_per_kwh.
+--   - rpc_start_walk_in_session(p_charger_id, p_vehicle_id) [CHG-8, 1-low]
+--       Only if charger is Available and no imminent booking; same billing rules.
+--   - rpc_ingest_charger_event(p_simulator_key, p_charger_id, p_status, p_kwh, p_vehicle_full, p_fault) [IOT-1, IOT-3, CHG-2, CHG-3]
+--       Validate simulator key -> log charger_status_events, update last_heartbeat_at & status;
+--       update active session energy_delivered_kwh; flag charger if fault/OutOfService;
+--       auto-end session if p_vehicle_full = true.
+--   - rpc_end_charging_session(p_session_id, p_reason) [CHG-3, CHG-4]
+--       Save ended_at & final kWh -> total_cost = ROUND(kwh * price_per_kwh_applied, 2) ->
+--       charger Available, reservation Completed -> create Pending payment w/ unique payment_reference.
+--   - rpc_process_simulated_payment(p_payment_reference, p_payment_method_id, p_simulate_fail) [CHG-5, CHG-6]
+--       IDEMPOTENT: if payment_reference is already 'Paid', return existing receipt!
+--       If simulated failure -> mark 'Failed' keeping SAME payment_reference for safe retry.
+--       If success -> mark 'Paid', set paid_at, insert Receipt row and return receipt details.
+--
+-- 3. ADMIN DASHBOARD & REPORTS (Server-Side Aggregation for NFR-4 < 3s)
+--   - rpc_get_dashboard_summary() [DSH-1]
+--       Returns active_stations, sessions_today, revenue_today, flagged_chargers (matches DB).
+--   - rpc_get_utilization(p_start, p_end) [DSH-2, RPT-3]
+--       Returns occupancy % per station & per charger ranked by utilization.
+--   - rpc_get_booking_trends(p_start, p_end) [DSH-3]
+--       Returns daily bookings, cancellations, and expired no-shows.
+--   - rpc_generate_report(p_report_type, p_start, p_end) [RPT-1, RPT-2]
+--       Returns totals (sessions, kWh, revenue, utilization, bookings, cancellations)
+--       plus daily breakdown so weekly/monthly totals match daily reports exactly.
+-- =============================================================================

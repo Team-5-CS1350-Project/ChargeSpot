@@ -1,0 +1,15 @@
+-- =============================================================================
+-- FILE: backend/seed_data.sql
+-- LAYER: Testing & Demo Sample Data
+-- RUN ORDER: 3rd in Supabase SQL Editor
+-- USER STORIES: TSK-6 [3-high], S3-01 [3-high]
+-- =============================================================================
+-- SAMPLE DATA TO INSERT:
+--   - 1–2 SystemAdmin accounts + 3–4 Driver accounts (1 active, 1 suspended for DSH-4 test).
+--   - Driver vehicles with varied connectors (Type2, CCS2, CHAdeMO) for SRC-5 testing.
+--   - Saved simulated payment methods (e.g., `tok_ok_visa` and `tok_fail_once` to test CHG-5 retry).
+--   - 4–6 Stations with realistic coordinates/addresses & 2–4 Chargers each
+--     (mixed Available, Occupied, and 1 Flagged/OutOfService charger for IOT-3/DSH-5).
+--   - Sample past reservations, completed sessions, paid receipts, and change logs across
+--     several days/weeks so Overview charts (DSH-1..3) and Reports (RPT-1..3) show real data.
+-- =============================================================================
