@@ -3,9 +3,9 @@
 // LAYER: Presentation (App Startup, Auth Gate & Bottom Navigation)
 // USER STORIES: S3-01 [HIGH], AUTH-1 [HIGH], NFR-7 [HIGH]
 // =============================================================================
-// CHECKLIST WHEN CODING:
-//   [ ] Initialize Flutter binding & Supabase using data/supabase_client.dart.
-//   [ ] Auth gate: logged out -> screens/auth_screen.dart;
+// NEXT STEPS WHEN BUILDING UI:
+//   [ ] Replace placeholder Home below with Auth Gate:
+//       logged out -> screens/auth_screen.dart
 //       logged in Driver (Active) -> 4-tab bottom navigation:
 //         1) Stations     -> screens/stations_screen.dart
 //         2) Reservations -> screens/my_reservations_screen.dart
@@ -14,9 +14,13 @@
 //   [ ] Apply app ThemeData from screens/ui_helpers.dart.
 // =============================================================================
 
+import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'data/supabase_client.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initSupabase();
   runApp(const MainApp());
 }
 
@@ -26,7 +30,13 @@ class MainApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const MaterialApp(
-      home: Scaffold(body: Center(child: Text('Hello World!'))),
+      debugShowCheckedModeBanner: false,
+      title: 'ChargeSpot Driver',
+      home: Scaffold(
+        body: Center(
+          child: Text('ChargeSpot Driver App — Connected to Supabase!'),
+        ),
+      ),
     );
   }
 }

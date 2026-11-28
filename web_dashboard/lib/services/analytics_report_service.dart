@@ -1,16 +1,26 @@
 // =============================================================================
 // FILE: web_dashboard/lib/services/analytics_report_service.dart
-// LAYER: Business Logic (Dashboard KPIs, Trends & Reporting Service -> SQL RPCs)
-// USER STORIES: DSH-1 [2-medium], DSH-2 [3-high], DSH-3 [2-medium],
-//               RPT-1 [2-medium], RPT-2 [2-medium], RPT-3 [2-medium],
-//               RPT-4 [1-low], NFR-4 [2-medium]
+// LAYER: Business Logic (Dashboard KPIs, Utilization, Trends & Reports)
+// USER STORIES: DSH-1 [MEDIUM], DSH-2 [HIGH], DSH-3 [MEDIUM],
+//               RPT-1 [MEDIUM], RPT-2 [MEDIUM], RPT-3 [MEDIUM], RPT-4 [OPTIONAL]
 // =============================================================================
-// RESPONSIBILITIES:
-//   - fetchDashboardSummary() -> `rpc_get_dashboard_summary()` [DSH-1]
-//   - fetchUtilization(start, end) -> `rpc_get_utilization()` [DSH-2, RPT-3]
-//   - fetchBookingTrends(start, end) -> `rpc_get_booking_trends()` [DSH-3]
-//   - generateReport(type, start, end) -> `rpc_generate_report()` [RPT-1, RPT-2]
-//     (weekly/monthly totals MUST equal the sum of daily reports!)
-//   - exportReport(...) -> optional CSV/PDF download matching on-screen report [RPT-4, OPTIONAL]
-//   - Target response time < 3 seconds [NFR-4].
+// TODO — Dashboard Analytics & Reporting:
+//   Use `supabase` from `../data/supabase_client.dart` and the ready-made DTOs
+//   from `../data/models.dart` (`DashboardSummary`, `UtilizationItem`,
+//   `DailyTrendPoint`, `DailyReportRow`, `UsageReport`).
+//
+//   Methods to implement:
+//   [ ] getDashboardSummary() -> Future<DashboardSummary> [DSH-1]
+//       Query active stations, sessions started today, paid revenue today,
+//       flagged chargers, and total drivers.
+//   [ ] getUtilization(DateTime start, DateTime end) -> byStation & byCharger [DSH-2, RPT-3]
+//       Calculate occupancy % per station & per charger from `charging_sessions`,
+//       sorted highest-to-lowest.
+//   [ ] getBookingTrends(DateTime start, DateTime end) -> List<DailyTrendPoint> [DSH-3]
+//       Group `reservations` by day: total bookings, Cancelled, and Expired no-shows.
+//   [ ] generateReport(reportType, start, end, {saveSnapshot}) -> UsageReport [RPT-1, RPT-2]
+//       Build daily breakdown rows first, then sum them so weekly/monthly totals
+//       always match the daily reports. Optionally insert into `reports` table.
+//   [ ] exportReportToCsv(UsageReport report) -> String [RPT-4, OPTIONAL]
+//       Format the report rows into CSV matching the on-screen table.
 // =============================================================================

@@ -1,11 +1,18 @@
 // =============================================================================
 // FILE: web_dashboard/lib/services/user_admin_service.dart
-// LAYER: Business Logic (User Account Administration Service)
-// USER STORIES: DSH-4 [3-high] — Manage user accounts
+// LAYER: Business Logic (User Account Management)
+// USER STORIES: DSH-4 [HIGH]
 // =============================================================================
-// RESPONSIBILITIES:
-//   - Search & filter driver accounts (name, email, phone, status).
-//   - View driver summary (vehicles & reservation/session counts).
-//   - Suspend or reactivate a driver account (blocked from login when suspended;
-//     every action automatically recorded in audit log).
+// TODO — User Account Management:
+//   Use `supabase` from `../data/supabase_client.dart` and `UserRecord` from
+//   `../data/models.dart`.
+//
+//   Methods to implement:
+//   [ ] searchDrivers({String query = '', String? status}) -> Future<List<UserRecord>> [DSH-4]
+//       Query `users` where `role = 'Driver'`, filter by `account_status` and
+//       match `query` against `full_name`, `email`, or `phone`.
+//   [ ] suspendDriver(String userId) [DSH-4]
+//       Update `users.account_status = 'Suspended'` (audit log trigger runs automatically).
+//   [ ] reactivateDriver(String userId) [DSH-4]
+//       Update `users.account_status = 'Active'` (audit log trigger runs automatically).
 // =============================================================================

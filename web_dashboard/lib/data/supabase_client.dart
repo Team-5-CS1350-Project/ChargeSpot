@@ -3,14 +3,34 @@
 // LAYER: Infrastructure (Dashboard Config + Shared Supabase Client)
 // USER STORIES: S3-01 [HIGH], IOT-3 [MEDIUM]
 // =============================================================================
-// WHAT THIS FILE DOES:
-//   Stores Supabase config & fault-alert refresh settings and gives every admin
-//   service one shared SupabaseClient instance.
-//
-// CHECKLIST:
-//   [ ] Read SUPABASE_URL & SUPABASE_ANON_KEY via --dart-define (NEVER service_role!).
-//   [ ] Store fault-alert polling / Realtime & stale-heartbeat threshold constants.
-//   [ ] Expose `SupabaseClient get supabase => Supabase.instance.client;`.
-//
-// CONNECTS TO: Used by all files in `lib/services/` and initialized in `main.dart`.
-// =============================================================================
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Central configuration for ChargeSpot Admin Web Dashboard.
+/// Values can be overridden at build time via `--dart-define`.
+class AppConfig {
+  static const String supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://scfazdesnfpormsruvmw.supabase.co',
+  );
+
+  static const String supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_Ss9Iofr0DIyaYhTPopcfBQ_rI1HCqnK',
+  );
+
+  /// Fault alert refresh & stale-heartbeat threshold [IOT-3].
+  static const Duration faultAlertRefreshInterval = Duration(seconds: 15);
+  static const Duration staleHeartbeatThreshold = Duration(minutes: 5);
+}
+
+/// Initializes the shared Supabase client once at web startup (`main.dart`).
+Future<void> initSupabase() async {
+  await Supabase.initialize(
+    url: AppConfig.supabaseUrl,
+    publishableKey: AppConfig.supabasePublishableKey,
+  );
+}
+
+/// Shared Supabase client getter used by all files in `lib/services/`.
+SupabaseClient get supabase => Supabase.instance.client;

@@ -1,15 +1,38 @@
 // =============================================================================
-// FILE: phone_app/lib/services/reservation_service.dart
-// LAYER: Business Logic (Reservation Service -> Atomic Backend RPCs)
-// USER STORIES: RSV-1 [3-high], RSV-4 [3-high], RSV-5 [2-medium], RSV-7 [1-low]
+// FILE: phone_app/lib/services/reservation_service.dart (Simplified)
+// LAYER: Business Logic (RSV-1, RSV-4, RSV-5)
 // =============================================================================
-// RESPONSIBILITIES:
-//   - reserveSlot(chargerId, vehicleId, start, end) -> calls `rpc_reserve_slot`
-//     (atomic overlap check + saves quoted rate + returns bookingReference).
-//   - cancelReservation(reservationId) -> calls `rpc_cancel_reservation`.
-//   - modifyReservation(reservationId, newChargerId, newStart, newEnd) -> calls
-//     `rpc_modify_reservation` (atomic swap; conflict preserves original booking).
-//   - fetchActiveReservations() -> upcoming/active bookings for logged-in driver.
-//   - Optional [RSV-7, 1-low]: schedule local reminder notifications before slot
-//     start & before check-in grace period ends.
-// =============================================================================
+
+import '../data/models.dart';
+import '../data/supabase_client.dart';
+
+class ReservationService {
+  Future<Reservation> reserveSlot({required int chargerId, required int vehicleId, required DateTime start, required DateTime end}) async {
+    final data = await supabase.rpc('rpc_reserve_slot', params: {
+      'p_charger_id': chargerId, 'p_vehicle_id': vehicleId,
+      'p_start_time': start.toUtc().toIso8601String(), 'p_end_time': end.toUtc().toIso8601String(),
+    });
+    return Reservation.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  Future<Reservation> modifyReservation({required int reservationId, required int newChargerId, required DateTime newStart, required DateTime newEnd}) async {
+    final data = await supabase.rpc('rpc_modify_reservation', params: {
+      'p_reservation_id': reservationId, 'p_new_charger_id': newChargerId,
+      'p_new_start_time': newStart.toUtc().toIso8601String(), 'p_new_end_time': newEnd.toUtc().toIso8601String(),
+    });
+    return Reservation.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  Future<void> cancelReservation(int reservationId) => supabase
+      .from('reservations').update({'status': 'Cancelled'})
+      .eq('reservation_id', reservationId).eq('status', 'Confirmed');
+
+  Future<List<Reservation>> getUpcomingReservations() async {
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return const [];
+    final rows = await supabase.from('reservations').select('*, chargers(port_id, stations(name))')
+        .eq('driver_id', uid).inFilter('status', ['Confirmed', 'CheckedIn'])
+        .order('start_time', ascending: true);
+    return rows.map(Reservation.fromJson).toList();
+  }
+}

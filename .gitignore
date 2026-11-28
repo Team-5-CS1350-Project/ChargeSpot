@@ -1,0 +1,30 @@
+# =============================================================================
+# ChargeSpot — Root .gitignore
+# (Flutter-specific ignores are already handled inside phone_app/.gitignore
+#  and web_dashboard/.gitignore)
+# =============================================================================
+
+# Local backups (never push duplicate backup folders)
+backup*/
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+
+# Office / Excel temporary lock files
+~$*.xlsx
+~$*.docx
+~$*.pptx
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Python (in case the IoT simulator is written in Python)
+__pycache__/
+*.pyc
+.venv/
+venv/
