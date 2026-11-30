@@ -231,42 +231,11 @@ class _AuthScreenState extends State<AuthScreen> {
                       Expanded(child: Divider()),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('or continue with'),
                       ),
                       Expanded(child: Divider()),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: busy
-                              ? null
-                              : () => social(OAuthProvider.apple),
-                          icon: const Icon(Icons.apple),
-                          label: const Text('Apple'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: busy
-                              ? null
-                              : () => social(OAuthProvider.google),
-                          icon: const Text(
-                            'G',
-                            style: TextStyle(
-                              color: Colors.blue,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          label: const Text('Google'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
                   Center(
                     child: TextButton(
                       onPressed: busy
