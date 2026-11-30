@@ -1,12 +1,26 @@
-// =============================================================================
-// FILE: phone_app/lib/data/location_adapter.dart
-// LAYER: Infrastructure (Maps & Geolocation Adapter with Manual Fallback)
-// USER STORIES: SRC-1 [HIGH], SRC-4 [MEDIUM] | Phase 2 Section 7.3
-// =============================================================================
-// TODO — Location & Distance Helpers:
-//   [ ] Define a `GeoPoint(label, lat, lng)` model and a list of preset Riyadh
-//       manual locations (Riyadh Center, Imam University, KAFD, Al Olaya, DQ)
-//       for when GPS permission is denied [SRC-1].
-//   [ ] Implement `distanceKm(lat1, lng1, lat2, lng2)` using the Haversine
-//       formula (`dart:math`) so stations can be sorted by distance [SRC-4].
-// =============================================================================
+import 'package:geolocator/geolocator.dart';
+
+class LocationAdapter {
+  Future<Position> locate() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw StateError('Location services are off. Choose an area manually.');
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.unableToDetermine) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      throw StateError(
+        'Location access is unavailable. Choose an area manually.',
+      );
+    }
+    return Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.medium,
+        timeLimit: Duration(seconds: 12),
+      ),
+    );
+  }
+}
