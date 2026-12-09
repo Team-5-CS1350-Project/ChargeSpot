@@ -37,7 +37,7 @@ class AppConfig {
 Future<void> initSupabase() async {
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
-    publishableKey: AppConfig.supabasePublishableKey,
+    anonKey: AppConfig.supabasePublishableKey,
   );
 }
 

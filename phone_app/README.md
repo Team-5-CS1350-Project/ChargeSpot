@@ -3,6 +3,22 @@
 > **Platform:** Flutter (Android & iOS — `NFR-8`) | **User:** EV Driver
 > **Structure:** Only **3 folders** inside `lib/`, matching Phase 2's Layered Architecture (`screens/` -> `services/` -> `data/`).
 
+## Run the driver app
+
+From this directory, using Flutter 3.38.7 and Android SDK 36:
+
+```powershell
+flutter pub get
+flutter devices
+flutter run -d chrome
+```
+
+To use an Android phone or emulator, replace `chrome` with its device ID. On macOS, select an iOS simulator or device. An internet connection is required for Supabase and map tiles. The demo email accounts are listed in [TEAM_NOTES.md](../TEAM_NOTES.md).
+
+The app reads the project URL and publishable key from its existing configuration. To point a development build at another ChargeSpot deployment, pass `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_PUBLISHABLE_KEY=...`.
+
+For email links and social login on Android and iOS, allow `sa.chargespot.driver://auth/` under **Authentication → URL Configuration → Redirect URLs** in the configured Supabase project. For Chrome, allow the web origin used by Flutter. Use `--web-port=7357` for a stable local origin. Google and Apple sign-in also require enabling and configuring their OAuth providers in that project.
+
 ## Folder Map (`lib/`)
 
 ```text
