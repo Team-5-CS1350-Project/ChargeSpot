@@ -16,27 +16,17 @@
 
 ---
 
-## 2. What's Already Built vs. What's Left
+## 2. Current Implementation Status
 
-### Already Built & Ready to Use
-- **Backend (`backend/`):** All 15 tables, RLS security rules, read-only audit triggers, 6 transactional SQL RPCs, and sample data are live in Supabase.
-- **Models & Config:** `data/supabase_client.dart` and `data/models.dart` in both `phone_app` and `web_dashboard`.
-- **Ready Services:**
-  - `phone_app`: `auth_profile_service.dart`, `reservation_service.dart`, `charging_billing_service.dart`
-  - `web_dashboard`: `admin_auth_service.dart`
+### Built & Ready
+- **Backend (`backend/`):** All 15 tables, RLS security rules, read-only audit triggers, 6 transactional SQL RPCs, seed data, and Python IoT simulator (`backend/charger_simulator.py`).
+- **Driver Mobile App (`phone_app/lib/`):** All core & medium stories built — Auth/Reset (`AUTH-1`, `AUTH-3`), Vehicles & Payment Methods (`DRV-1`), Station Map/List/Filters/Sort/Favorites (`SRC-1`, `SRC-4..6`, `IOT-4`), 3-Step Reserve/Modify/Cancel (`RSV-1`, `RSV-4`, `RSV-5`), QR Check-In, Live Charging, Payment Retry & Receipts (`CHG-1`, `CHG-5..7`), and History (`DRV-3`).
+- **Admin Web Dashboard (`web_dashboard/lib/`):** All core & medium stories built — SystemAdmin Login & Role Guard (`AUTH-1`, `AUTH-3`), Overview KPIs/Utilization/Trends (`DSH-1..3`), Stations & Chargers CRUD + Read-Only Audit Logs (`STN-1`, `STN-6`), Live Fault Alerts & Recovery (`IOT-3`, `DSH-5`), Driver Account Suspension/Reactivation (`DSH-4`), and Daily/Weekly/Monthly Reports & Utilization Ranking (`RPT-1..3`).
 
-### Remaining Work (Each File Has a TODO Checklist at the Top)
-- **Driver App (`phone_app/lib/`):**
-  - *Logic + UI:* `data/location_adapter.dart`, `services/station_service.dart`, `screens/stations_screen.dart` (`SRC-1`, `SRC-4`, `SRC-5`, `SRC-6`, `IOT-4`)
-  - *UI Screens (call the ready services):* `screens/ui_helpers.dart`, `main.dart` bottom nav, `auth_screen.dart`, `reserve_slot_screen.dart` *(keep booking <= 5 steps!)*, `my_reservations_screen.dart`, `charging_screen.dart`, `profile_screen.dart`, `history_screen.dart`
-- **Admin Web Dashboard (`web_dashboard/lib/`):**
-  - *UI Only (auth service ready):* `screens/ui_helpers.dart`, `main.dart` sidebar, `admin_login_screen.dart`
-  - *Logic + UI (Stations, Audit & Faults):* `services/station_fault_service.dart`, `screens/stations_screen.dart`, `screens/faults_screen.dart` (`STN-1`, `STN-6`, `IOT-3`, `DSH-5`)
-  - *Logic + UI (Users):* `services/user_admin_service.dart`, `screens/users_screen.dart` (`DSH-4`)
-  - *Logic + UI (Overview & Reports):* `services/analytics_report_service.dart`, `screens/overview_screen.dart`, `screens/reports_screen.dart` (`DSH-1..3`, `RPT-1..4`)
-- **Shared / Final:** IoT Charger Simulator script (see `backend/README.md`) and test results in `docs/test_plan.md`.
-
-*(Check Column H in `ChargeSpotProject_Group5.xlsx` to see every story whose backend/logic is already done and only needs UI.)*
+### Final Demo Tasks Remaining
+- Execute live manual test cases in `docs/test_plan.md` (`TC-01..TC-14`).
+- Complete one Supabase backup/restore proof in `docs/setup_and_demo_guide.md` (`NFR-3`).
+- Rehearse live demo and tag the final GitHub release (`S3-02`, `S3-03`).
 
 ---
 

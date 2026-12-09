@@ -14,22 +14,16 @@
 - Safety net: `rpc_check_in_reservation` also checks `now() <= check_in_deadline` so late arrivals are always rejected.
 
 ## 3. IoT Charger Simulator (`IOT-1`, `IOT-3`, `CHG-2`, `CHG-3`)
-Physical chargers are out of scope — add a small script right here in `backend/` (e.g., `charger_simulator.py` or `charger_simulator.dart`) that calls `rpc_ingest_charger_event` to simulate:
-1. **Status change (`IOT-1`, `IOT-4`):** Flip a charger between `Available` and `Occupied`.
-2. **Energy meter ticks (`CHG-2`, `CHG-7`):** Send rising `p_kwh` every 5–15 seconds during an active session so the app refreshes at least every 30 seconds.
-3. **Vehicle full (`CHG-3`):** Send `p_vehicle_full: true` to auto-end the session and trigger billing.
-4. **Fault alert (`IOT-3`, `DSH-5`):** Send `p_status: 'OutOfService'` + a fault message so the Admin Dashboard flags the charger immediately.
+Run `backend/charger_simulator.py` (Python standard library only, no `pip install` needed) to call `rpc_charger_event`:
+```bash
+# 1. Status change (IOT-1, IOT-4)
+python backend/charger_simulator.py status 1 Available
 
-Example JSON payload for `rpc_ingest_charger_event`:
-```json
-{
-  "p_simulator_key": "<secret-from-env>",
-  "p_charger_id": 1,
-  "p_status": "Occupied",
-  "p_kwh": 14.5,
-  "p_vehicle_full": false,
-  "p_fault": null
-}
+# 2. Energy meter ticks + auto-end when full (CHG-2, CHG-3, CHG-7)
+python backend/charger_simulator.py tick 1 --steps 4 --step-kwh 5.0 --interval 5 --finish
+
+# 3. Fault alert (IOT-3, DSH-5)
+python backend/charger_simulator.py fault 1 "Overheating sensor triggered"
 ```
 
 ## 4. Backup & Recovery (`NFR-3` — HIGH)

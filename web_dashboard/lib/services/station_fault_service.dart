@@ -1,26 +1,101 @@
-// =============================================================================
-// FILE: web_dashboard/lib/services/station_fault_service.dart
-// LAYER: Business Logic (Stations/Chargers CRUD, Fault Alerts & Audit History)
-// USER STORIES: STN-1 [HIGH], STN-6 [MEDIUM], IOT-3 [MEDIUM], DSH-5 [MEDIUM]
-// =============================================================================
-// TODO — Stations, Chargers, Faults & Audit History:
-//   Use `supabase` from `../data/supabase_client.dart` and `Station`, `Charger`,
-//   `AuditLogEntry` from `../data/models.dart`.
-//
-//   Methods to implement:
-//   [ ] getStations() -> Future<List<Station>> [STN-1]
-//       Query `stations` joined with `chargers(*)`, ordered by `station_id`.
-//   [ ] saveStation({stationId?, name, address, lat, lng, status}) [STN-1]
-//       Insert new station or update existing station.
-//   [ ] deleteStation(int id) [STN-1]
-//   [ ] saveCharger({chargerId?, stationId, portId, connector, currentType, price, status}) [STN-1]
-//       Insert new charger or update existing charger.
-//   [ ] deleteCharger(int id) [STN-1]
-//   [ ] getFlaggedChargers({int? stationId}) -> Future<List<Charger>> [IOT-3, DSH-5]
-//       Query `chargers` where `is_flagged = true` OR `status = 'OutOfService'`.
-//   [ ] watchFlaggedChargers() -> Stream<List<Charger>> [IOT-3]
-//       Realtime stream on `chargers` filtered for flagged / OutOfService ports.
-//   [ ] updateFaultStatus(chargerId, {status, isFlagged, notes}) & returnToService(chargerId) [DSH-5]
-//   [ ] getAuditHistory() -> Future<List<AuditLogEntry>> [STN-6]
-//       Read-only fetch from `station_change_logs` & `charger_change_logs`, newest first.
-// =============================================================================
+import '../data/models.dart';
+import '../data/supabase_client.dart';
+
+class StationFaultService {
+  Future<List<Station>> getStations() async => (await supabase
+          .from('stations')
+          .select('*, chargers(*)')
+          .order('station_id'))
+      .map(Station.fromJson)
+      .toList();
+
+  Future<void> saveStation({
+    int? stationId,
+    required String name,
+    required String address,
+    required double lat,
+    required double lng,
+    required String status,
+  }) async {
+    final data = {
+      'name': name.trim(),
+      'address': address.trim(),
+      'latitude': lat,
+      'longitude': lng,
+      'status': status,
+    };
+    if (stationId == null) {
+      await supabase.from('stations').insert(data);
+    } else {
+      await supabase.from('stations').update(data).eq('station_id', stationId);
+    }
+  }
+
+  Future<void> deleteStation(int id) =>
+      supabase.from('stations').delete().eq('station_id', id);
+
+  Future<void> saveCharger({
+    int? chargerId,
+    required int stationId,
+    required String portId,
+    required String connector,
+    required String currentType,
+    required double price,
+    required String status,
+  }) async {
+    final data = {
+      'station_id': stationId,
+      'port_id': portId.trim(),
+      'connector_type': connector,
+      'current_type': currentType,
+      'price_per_kwh': price,
+      'status': status,
+      'is_flagged': status == 'OutOfService',
+    };
+    if (chargerId == null) {
+      await supabase.from('chargers').insert(data);
+    } else {
+      await supabase.from('chargers').update(data).eq('charger_id', chargerId);
+    }
+  }
+
+  Future<void> deleteCharger(int id) =>
+      supabase.from('chargers').delete().eq('charger_id', id);
+
+  Stream<List<Charger>> watchFlaggedChargers() => supabase
+      .from('chargers')
+      .stream(primaryKey: ['charger_id'])
+      .map((rows) => rows
+          .map(Charger.fromJson)
+          .where((c) => c.isFlagged || c.status == 'OutOfService')
+          .toList());
+
+  Future<void> updateFaultStatus(
+    int chargerId, {
+    required String status,
+    required bool isFlagged,
+    String? notes,
+  }) => supabase
+      .from('chargers')
+      .update({
+        'status': status,
+        'is_flagged': isFlagged,
+        'flag_notes': notes?.trim().isEmpty == true ? null : notes?.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      })
+      .eq('charger_id', chargerId);
+
+  Future<void> returnToService(int chargerId) =>
+      updateFaultStatus(chargerId, status: 'Available', isFlagged: false);
+
+  Future<List<AuditLogEntry>> getAuditHistory() async {
+    final (sLogs, cLogs) = await (
+      supabase.from('station_change_logs').select().order('changed_at', ascending: false).limit(100),
+      supabase.from('charger_change_logs').select().order('changed_at', ascending: false).limit(100),
+    ).wait;
+    return [
+      ...sLogs.map((r) => AuditLogEntry.fromJson(r, 'Station')),
+      ...cLogs.map((r) => AuditLogEntry.fromJson(r, 'Charger')),
+    ]..sort((a, b) => b.changedAt.compareTo(a.changedAt));
+  }
+}
