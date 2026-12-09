@@ -24,7 +24,7 @@
 
 ## 2. Non-Functional Verification Checklist
 - [ ] **`NFR-4` Performance:** Measure station search & dashboard overview load times -> **< 3 seconds**.
-- [ ] **`NFR-7` Usability:** Verify main booking flow takes **<= 5 steps**.
+- [x] **NFR-7** Usability: The booking flow took 5 steps from selecting Reserve to receiving confirmation. **Result: Pass.**
 - [ ] **`NFR-8` Compatibility:** Test `phone_app` on Android & iOS and `web_dashboard` on Chrome, Edge, Safari.
 - [ ] **`NFR-3` Backup & Recovery:** Tested restore logged in `docs/setup_and_demo_guide.md`.
 - [ ] **`NFR-6` Availability:** Record uptime notes during demo period (target >= 99%).
