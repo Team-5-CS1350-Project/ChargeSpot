@@ -7,7 +7,7 @@
 
 | Test ID | Story / UC | Scenario | Inputs | Expected Result | Actual Result | Status |
 |---|---|---|---|---|---|---|
-| TC-01 | `AUTH-1` | Driver register & sign in | Valid email/password/name | Created with `Driver` role; login succeeds | _TBD_ | To Do |
+| TC-01 | `AUTH-1` | Driver register & sign in | Valid email/password/name | Created with `Driver` role; login succeeds | Registered a new driver account, signed out, and signed back in. The driver home screen loaded. | Pass |
 | TC-02 | `AUTH-1` | Role restriction on Dashboard | Driver credentials in `web_dashboard` | Rejected; only `SystemAdmin` allowed | _TBD_ | To Do |
 | TC-03 | `DSH-4` | Suspended user blocked | Suspended driver credentials | Login rejected; suspension recorded in audit log | _TBD_ | To Do |
 | TC-04 | `STN-1` | Admin station & charger CRUD | Create station + CCS2 charger @ 1.50/kWh | Saved to DB; visible in Driver search | _TBD_ | To Do |
