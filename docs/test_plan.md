@@ -11,8 +11,8 @@
 | TC-02 | `AUTH-1` | Role restriction on Dashboard | Driver credentials in `web_dashboard` | Rejected; only `SystemAdmin` allowed | _TBD_ | To Do |
 | TC-03 | `DSH-4` | Suspended user blocked | Suspended driver credentials | Login rejected; suspension recorded in audit log | _TBD_ | To Do |
 | TC-04 | `STN-1` | Admin station & charger CRUD | Create station + CCS2 charger @ 1.50/kWh | Saved to DB; visible in Driver search | _TBD_ | To Do |
-| TC-05 | `DRV-1` | Save vehicle & payment method | Plate, CCS2, 75 kWh + simulated token | Saved; isolated to owning driver via RLS | _TBD_ | To Do |
-| TC-06 | `SRC-1/4/5` | Search, manual location, filter & sort | GPS denied -> manual city; compatibility ON/OFF; sort price | Shows matching chargers; works without GPS | _TBD_ | To Do |
+| TC-05 | `DRV-1` | Save vehicle & payment method | Plate, CCS2, 75 kWh + simulated token | Saved; isolated to owning driver via RLS | The vehicle appeared under My Vehicles after saving. The app displayed setState() callback argument returned a Future. | To Do |
+| TC-06 | `SRC-1/4/5` | Search, manual location, filter & sort | GPS denied -> manual city; compatibility ON/OFF; sort price | Shows matching chargers; works without GPS | With browser location blocked, stations loaded after selecting North Riyadh manually. The compatibility filter showed stations with CCS2 chargers, and List view sorted stations from lowest to highest price. | Pass |
 | TC-07 | `RSV-1` | Concurrent overlapping booking | 2 simultaneous requests for same charger & time | Only 1 succeeds with quoted rate; 2nd rejected cleanly | _TBD_ | To Do |
 | TC-08 | `RSV-4/5` | Atomic modify & cancel | Move slot atomically, then cancel | Old slot released; cancelled slot bookable again | _TBD_ | To Do |
 | TC-09 | `RSV-6` | No-show expiry | Reservation past `check_in_deadline` | Marked `Expired`; late check-in rejected | _TBD_ | To Do |
