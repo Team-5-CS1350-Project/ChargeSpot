@@ -7,6 +7,10 @@
 # Local backups (never push duplicate backup folders)
 backup*/
 
+# Local course reference documents (kept locally, excluded from Git)
+ChargeSpotProject_Group5.xlsx
+ChargeSpot_Phase2_latest*.pdf
+
 # Secrets & environment files
 .env
 .env.*

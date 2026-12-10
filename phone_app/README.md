@@ -1,51 +1,56 @@
 # ChargeSpot — Driver Mobile App (`phone_app`)
 
-> **Platform:** Flutter (Android & iOS — `NFR-8`) | **User:** EV Driver
-> **Structure:** Only **3 folders** inside `lib/`, matching Phase 2's Layered Architecture (`screens/` -> `services/` -> `data/`).
+> **Platform:** Flutter (Android, iOS & Web) | **Target User:** EV Driver
+> **Architecture:** 3-layer structure inside `lib/` (`screens/` -> `services/` -> `data/`).
 
-## Run the driver app
+## Running the App
 
-From this directory, using Flutter 3.50+ (Dart 3.14):
+From the `phone_app/` directory:
 
-```powershell
+```bash
 flutter pub get
 flutter devices
 flutter run -d chrome
 ```
 
-To use an Android phone or emulator, replace `chrome` with its device ID. On macOS, select an iOS simulator or device. An internet connection is required for Supabase and map tiles. The demo email accounts are listed in [TEAM_NOTES.md](../TEAM_NOTES.md).
+Replace `chrome` with an Android emulator/device or iOS simulator/device ID to run natively. An internet connection is required for Supabase and map tiles. See the root [README.md](../README.md#demo-accounts) for seeded demo accounts.
 
-The app reads the project URL and publishable key from its existing configuration. To point a development build at another ChargeSpot deployment, pass `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_PUBLISHABLE_KEY=...`.
+To target a different Supabase instance, pass:
 
-For email reset links on Android and iOS, allow `sa.chargespot.driver://auth/` under **Authentication → URL Configuration → Redirect URLs** in the configured Supabase project. For Chrome, allow the web origin used by Flutter. Use `--web-port=7357` for a stable local origin.
+```bash
+flutter run --dart-define=SUPABASE_URL=<your-url> --dart-define=SUPABASE_PUBLISHABLE_KEY=<your-key>
+```
 
-## Folder Map (`lib/`)
+For password-reset deep links on Android and iOS, allow `sa.chargespot.driver://auth/` under **Authentication -> URL Configuration -> Redirect URLs** in Supabase. When running on Chrome, allow the local origin (e.g., pass `--web-port=7357` for a stable URL).
+
+## Folder Structure (`lib/`)
 
 ```text
 phone_app/lib/
-├── main.dart                     # App startup, Supabase init, auth gate, Arabic toggle & 5-tab bottom bar
-├── data/                         # [Infrastructure Layer]
-│   ├── supabase_client.dart      # Supabase URL/key config, refresh constants & shared client
-│   ├── models.dart               # Driver-side Class Diagram models & enums
-│   └── location_adapter.dart     # GPS + manual location fallback & distance calc (SRC-1)
-├── services/                     # [Business Logic Layer]
-│   ├── auth_profile_service.dart # Login/Register/Reset, Vehicles, Payment Methods, History, Deactivate
-│   ├── station_service.dart      # Search, filters, vehicle compatibility, sort, favorites, live status
-│   ├── reservation_service.dart  # Atomic Reserve, Modify, Cancel & optional reminders
-│   └── charging_billing_service.dart # Check-in, walk-in, live kWh (<=30s), stop, simulated pay & receipt
-└── screens/                      # [Presentation Layer]
-    ├── ui_helpers.dart           # Theme, status colors, validators, formatters, StatusBadge
-    ├── auth_screen.dart          # Login, Register & Forgot Password (AUTH-1, AUTH-3)
-    ├── stations_screen.dart      # Find nearby stations (GPS/manual), filter, sort & favorites (SRC-1/4/5/6, IOT-4)
-    ├── reserve_slot_screen.dart  # View station chargers, pick slot & rate, confirm + QR code (RSV-1, NFR-7)
-    ├── my_reservations_screen.dart # Upcoming bookings + Modify / Cancel / Show QR / Check-In (RSV-4, RSV-5)
-    ├── charging_screen.dart      # Check-in -> Live kWh/cost (<=30s) -> Stop -> Digital Receipt & retry (CHG-1..8)
-    ├── profile_screen.dart       # Account details, My Vehicles, Saved Payment Methods, Deactivate (DRV-1, DRV-4)
-    └── history_screen.dart       # Past reservations & charging history (newest first) + Receipts (DRV-3, CHG-6)
+├── main.dart                         # App startup, Supabase init, auth gate, locale toggle & navigation shell
+├── data/                             # Infrastructure Layer
+│   ├── supabase_client.dart          # Supabase URL/key config, refresh constants & shared client
+│   ├── models.dart                   # Domain models & SQL enum constants
+│   └── location_adapter.dart         # GPS + manual Riyadh area fallback & distance calculations
+├── services/                         # Business Logic Layer
+│   ├── auth_profile_service.dart     # Auth, password reset, vehicles, payment methods, history & deactivation
+│   ├── station_service.dart          # Station search, filters, vehicle compatibility, sorting, favorites & live status
+│   ├── reservation_service.dart      # Atomic reserve (time/kWh + prepay), modify, cancel & reminders
+│   └── charging_billing_service.dart # QR/code check-in, walk-in, live kWh updates, stop, payment retry & receipts
+└── screens/                          # Presentation Layer
+    ├── ui_helpers.dart               # Theme, localization helpers, validators, formatters & shared widgets
+    ├── auth_screen.dart              # Sign-in, sign-up & password recovery
+    ├── stations_screen.dart          # Map & list discovery, filters, sorting, favorites & directions
+    ├── reserve_slot_screen.dart      # 3-step booking flow, quoted rate/prepay & QR confirmation
+    ├── my_reservations_screen.dart   # Upcoming bookings, modify, cancel, QR code & check-in
+    ├── charging_screen.dart          # Check-in (QR scan / code), walk-in, live session & receipt/payment retry
+    ├── profile_screen.dart           # Profile, vehicles CRUD, saved payment methods & account deactivation
+    └── history_screen.dart           # Past reservations, completed sessions & digital receipts
 ```
 
-## Quick Notes for `phone_app` Developers
-1. **<= 5-Step Booking Flow (`NFR-7`):** Open Stations -> Tap Station -> Pick Compatible Charger & Time -> Review Quoted Rate -> Confirm & View QR (all cleanly handled between `stations_screen.dart` and `reserve_slot_screen.dart`).
-2. **Manual Location (`SRC-1`):** Always keep a "Choose location manually" option when GPS is denied or maps don't load.
-3. **Live Refresh (`CHG-7`, `IOT-4`):** Update active charging progress at least every **30 seconds**.
-4. **Build Order:** Finish `HIGH` stories first (`AUTH-1`, `DRV-1`, `SRC-1`, `RSV-1`, `RSV-4`, `CHG-1`, `CHG-5`, `CHG-6`), then `MEDIUM` (`SRC-4`, `SRC-5`, `RSV-5`, `DRV-3`, `AUTH-3`), then `OPTIONAL` (`CHG-7`, `IOT-4`, `SRC-6`, `DRV-4`, `RSV-7`, `CHG-8`, `NFR-1`).
+## Testing
+
+```bash
+flutter analyze
+flutter test
+```

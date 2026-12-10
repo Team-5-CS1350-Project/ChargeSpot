@@ -1,114 +1,150 @@
-# ChargeSpot — EV Charging Station Management System (Sprint 3)
+# ChargeSpot — EV Charging Station Management System
+
+ChargeSpot is a full-stack electric vehicle (EV) charging station management platform built with **Flutter** and **Supabase**. It provides a cross-platform **Driver Mobile App** for discovering stations, reserving charging slots, and managing live charging sessions, paired with an **Administrator Web Dashboard** for managing infrastructure, monitoring charger faults, overseeing user accounts, and generating operational reports.
 
 > **Course:** CS 1350 — Software Engineering 1 | **Group 5 (Section 172)**
 > **Team:** Mustafa AL-ashraf (Team Leader), Riyad AL-zahrani, Sultan AL-qumaya, Abdullah AL-hammad
-> **Status:** All Backend, Driver Mobile App (`phone_app`), Admin Web Dashboard (`web_dashboard`), and IoT Simulator features are implemented. See [TEAM_NOTES.md](TEAM_NOTES.md) and [docs/setup_and_demo_guide.md](docs/setup_and_demo_guide.md) to run.
 
 ---
 
-## Start Here
-1. **Read your section below** to see which files you own.
-2. **Day 1–2 (Together):** Set up the Supabase project and run the 3 SQL files in `backend/` (`schema.sql` -> `rpc_functions.sql` -> `seed_data.sql`).
-3. **Build in Priority Order** (from `ChargeSpotProject_Group5.xlsx`):
-   - **HIGH (`3-high`)** = Core features we **must** finish first.
-   - **MEDIUM (`2-medium`)** = Important features to build right after core flows work.
-   - **OPTIONAL (`1-low`)** = Bonus features — only do these if we have extra time.
-4. **Open any file you own** — every file has a short checklist at the top explaining exactly what to build and which file it connects to.
+## Key Features
+
+### Driver Mobile App (`phone_app/`)
+- **Account & Profile Management:** Registration, sign-in, password reset, vehicle profiles (label, make, model, year, color, connector type, battery capacity), saved payment methods, and account deactivation.
+- **Station Discovery:** Nearby station search via GPS with automatic manual-area fallback, interactive map & list views, live charger status, vehicle compatibility filtering, distance/price sorting, favorites, and external maps directions.
+- **Atomic Reservations:** 3-step booking flow supporting both time-based and energy-target (`kWh`) reservations with optional prepayment, locked quoted rates, QR booking confirmation, atomic rescheduling, cancellation, and check-in reminders.
+- **Charging & Billing:** QR code or booking-reference check-in, spontaneous walk-in charging, live `kWh` and cost updates, automatic stop on target energy or vehicle-full signal, idempotent simulated payments with safe retry, digital receipts, and charging history.
+- **Localization:** Built-in English and Arabic (RTL) interface support.
+
+### Administrator Web Dashboard (`web_dashboard/`)
+- **Role-Guarded Access:** Strict `SystemAdmin`-only login and route enforcement with password recovery.
+- **Operations Overview:** Real-time KPI summary cards, charger utilization metrics, booking/cancellation trend charts, and active fault alert banners.
+- **Station & Charger Management:** Full CRUD for stations and chargers alongside strictly read-only audit history logs.
+- **Fault Monitoring:** Live fault alerts, stale-heartbeat detection, maintenance notes, and one-click return-to-service workflows.
+- **User Administration:** Driver account search, inspection, suspension/reactivation, and automated status audit logs.
+- **Analytics & Reporting:** Daily, weekly, and monthly usage & revenue reports, charger/station utilization rankings, and CSV export.
+
+### Shared Backend & IoT Simulator (`backend/`)
+- **PostgreSQL + Supabase:** 15-table relational schema with Row-Level Security (RLS) policies, performance indexes, and immutable audit triggers.
+- **Transactional SQL RPCs:** Database-level locking and idempotency to prevent double-bookings, enforce check-in grace windows, expire no-shows (`pg_cron`), and prevent duplicate payment charges.
+- **IoT Charger Simulator:** Zero-dependency Python 3 CLI (`backend/charger_simulator.py`) that streams charger status changes, incremental `kWh` energy ticks, vehicle-full auto-stops, and fault alerts in real time.
 
 ---
 
-## How the Project Is Organized (Matches Phase 2 Layered Architecture)
+## Architecture
 
-Both `phone_app/` (Driver App) and `web_dashboard/` (Admin Dashboard) are Flutter apps connected to **one shared Supabase backend**. Inside each app's `lib/` folder, there are **only 3 folders**, matching Phase 2 Figure 4 directly:
+Both Flutter applications connect to a single shared Supabase backend and follow a strict 3-layer client structure:
 
 ```text
-  [ screens/  ]  Presentation Layer   -> UI screens & shared widgets (NO SQL or billing math!)
+  [ screens/  ]  Presentation Layer   -> UI screens & shared widgets
         |
         v
-  [ services/ ]  Business Logic Layer -> Calls Supabase tables & RPCs, handles filtering/state
+  [ services/ ]  Business Logic Layer -> Supabase queries, RPC calls, filtering & state
         |
         v
-  [ data/     ]  Infrastructure Layer -> Data models (15 classes), Supabase connection & adapters
+  [ data/     ]  Infrastructure Layer -> Domain models, Supabase config & platform adapters
         |
         v
-  [ backend/  ]  Shared Supabase DB   -> Tables, Security (RLS), Atomic SQL RPCs & IoT Simulator
+  [ backend/  ]  Shared Supabase DB   -> Schema, RLS policies, atomic RPCs & IoT simulator
 ```
 
-### Top-Level Folders
+### Repository Structure
+
 ```text
-CodeBase/
-├── README.md        # You are here — team guide & feature map
-├── backend/         # Shared Supabase SQL (schema, RPCs, sample data) + IoT simulator notes
-├── docs/            # Course deliverables: test plan (TSK-6) & setup/demo guide (TSK-7, S3-02/03)
-├── phone_app/       # Flutter Driver Mobile App (Android / iOS)
-└── web_dashboard/   # Flutter Admin Web Dashboard (Chrome / Edge / Safari)
+ChargeSpot/
+├── README.md                    # Project overview and setup guide
+├── backend/                     # Supabase SQL schema, RPCs, seed data, and Python IoT simulator
+│   ├── README.md
+│   ├── schema.sql
+│   ├── rpc_functions.sql
+│   ├── seed_data.sql
+│   ├── migration_enhancements.sql
+│   └── charger_simulator.py
+├── phone_app/                   # Flutter Driver Mobile App (Android / iOS / Web)
+│   ├── README.md
+│   ├── lib/
+│   └── test/
+├── web_dashboard/               # Flutter Admin Web Dashboard (Chrome / Edge / Safari)
+│   ├── README.md
+│   ├── lib/
+│   └── test/
+└── docs/                        # Setup/demo guide and Sprint 3 test plan & verification results
+    ├── setup_and_demo_guide.md
+    └── test_plan.md
 ```
 
 ---
 
-## Suggested 4-Person Work Split (No Merge Conflicts!)
+## Getting Started
 
-Each person can work on their own branch (`feat/<story-id>-name`) without editing the same files:
+### Prerequisites
+- **Flutter SDK** (Dart 3.10+ for `phone_app`; Dart 3.14+ for `web_dashboard`)
+- **Python 3** (standard library only — used for the IoT charger simulator)
+- Internet access for Supabase and OpenStreetMap tiles
 
-| Role | What You Own | Main Files |
-|---|---|---|
-| **Person 1 — Backend & Simulator** | Database tables, security rules, atomic booking/billing SQL functions, sample data, charger simulator | `backend/schema.sql`, `backend/rpc_functions.sql`, `backend/seed_data.sql`, simulator script |
-| **Person 2 — Driver App (Find & Book)** | Driver login/register, station search/filters/sort, reserve slot (<=5 steps) & my reservations | `phone_app/lib/screens/{auth,stations,reserve_slot,my_reservations}_screen.dart` + `station_service.dart`, `reservation_service.dart`, `location_adapter.dart` |
-| **Person 3 — Driver App (Charge & Profile)** | Check-in, live charging progress, simulated payment & receipt, vehicles, payment methods, history | `phone_app/lib/screens/{charging,profile,history}_screen.dart` + `auth_profile_service.dart`, `charging_billing_service.dart`, `data/models.dart` |
-| **Person 4 — Admin Web Dashboard** | Admin login, overview KPIs/charts, station & charger CRUD, audit logs, fault alerts, user suspension, reports | Everything in `web_dashboard/lib/` |
+Both apps are pre-configured to connect to the live project Supabase instance. To target your own Supabase project, pass `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_PUBLISHABLE_KEY=...` when running or building.
 
----
+### 1. Run the Driver Mobile App
+```bash
+cd phone_app
+flutter pub get
+flutter run -d chrome   # or replace 'chrome' with an Android/iOS device ID
+```
 
-## Where Every Sprint 3 User Story Lives
+### 2. Run the Admin Web Dashboard
+```bash
+cd web_dashboard
+flutter pub get
+flutter run -d chrome
+```
 
-### 1. Shared Backend & Docs (`backend/` & `docs/`)
-| Story ID | Priority | Feature | File |
-|---|---|---|---|
-| `S3-01` | HIGH | Project, DB & GitHub setup | `README.md`, `backend/README.md`, `docs/setup_and_demo_guide.md` |
-| `TSK-6` | HIGH | Test plan & realistic sample data | `backend/seed_data.sql`, `docs/test_plan.md`, `*/test/test_notes.dart` |
-| `AUTH-1`, `AUTH-3` | HIGH / MED | Auth, Driver/Admin roles, Password reset | `backend/schema.sql` (RLS) + auth screens/services in both apps |
-| `IOT-1`, `CHG-2` | HIGH | Simulated charger status & kWh meter events | `backend/README.md` (simulator), `backend/rpc_functions.sql` |
-| `RSV-1`, `RSV-4`, `RSV-5` | HIGH / MED | Atomic reserve, overlap lock, cancel, modify | `backend/rpc_functions.sql` |
-| `RSV-6` | HIGH | Auto-expire no-show reservations | `backend/rpc_functions.sql` + Supabase `pg_cron` |
-| `CHG-3`, `CHG-4`, `CHG-5` | HIGH | Auto-end session, cost (`kWh * rate`), simulated payment & retry | `backend/rpc_functions.sql` |
-| `NFR-3` | HIGH | Daily DB backup & tested restore | `backend/README.md`, `docs/setup_and_demo_guide.md` |
-| `NFR-4..9`, `TSK-7`, `S3-02/03` | MED / HIGH | Performance (<3s), Usability (<=5 steps), Docs, Release & Demo | `docs/test_plan.md`, `docs/setup_and_demo_guide.md` |
+### 3. Run the IoT Charger Simulator
+```bash
+# Update charger status
+python backend/charger_simulator.py status 1 Available
 
-### 2. Driver Mobile App (`phone_app/lib/`)
-| Story ID | Priority | Feature | Screen & Service |
-|---|---|---|---|
-| `AUTH-1`, `AUTH-3` | HIGH / MED | Login, Sign up, Password reset | `screens/auth_screen.dart` + `services/auth_profile_service.dart` |
-| `DRV-1`, `DRV-4` | HIGH / OPT | Vehicles CRUD, Payment methods CRUD, Deactivate | `screens/profile_screen.dart` + `services/auth_profile_service.dart` |
-| `DRV-3` | MED | Past reservations & charging history (newest first) | `screens/history_screen.dart` + `services/auth_profile_service.dart` |
-| `SRC-1`, `SRC-4`, `SRC-5`, `SRC-6`, `IOT-4` | HIGH -> OPT | Nearby search (GPS/manual), filters, compatibility, sort, favorites, live status | `screens/stations_screen.dart` + `services/station_service.dart` + `data/location_adapter.dart` |
-| `RSV-1`, `NFR-7` | HIGH | Pick charger & slot, quoted rate, confirm + QR (<=5 steps) | `screens/reserve_slot_screen.dart` + `services/reservation_service.dart` |
-| `RSV-4`, `RSV-5`, `RSV-7` | HIGH / MED / OPT | Cancel, atomic Modify, optional reminders | `screens/my_reservations_screen.dart` + `services/reservation_service.dart` |
-| `CHG-1`, `CHG-5..8` | HIGH / OPT | Check-in (+ walk-in), live kWh/cost (<=30s), stop, receipt & payment retry | `screens/charging_screen.dart` + `services/charging_billing_service.dart` |
-| `NFR-1` | OPT | Optional Arabic language support | Noted in `data/supabase_client.dart` |
+# Stream energy ticks and auto-finish when full
+python backend/charger_simulator.py tick 1 --steps 4 --step-kwh 5.0 --interval 5 --finish
 
-### 3. Admin Web Dashboard (`web_dashboard/lib/`)
-| Story ID | Priority | Feature | Screen & Service |
-|---|---|---|---|
-| `AUTH-1`, `AUTH-3` | HIGH / MED | Admin login (`SystemAdmin` only) & password reset | `screens/admin_login_screen.dart` + `services/admin_auth_service.dart` |
-| `DSH-1`, `DSH-2`, `DSH-3` | MED / HIGH | Summary KPIs, Utilization chart, Booking/Cancel trends | `screens/overview_screen.dart` + `services/analytics_report_service.dart` |
-| `STN-1`, `STN-6` | HIGH / MED | Stations & Chargers CRUD + read-only Audit History | `screens/stations_screen.dart` + `services/station_fault_service.dart` |
-| `IOT-3`, `DSH-5` | MED | Fault alerts & Flagged/Out-of-Service chargers | `screens/faults_screen.dart` + `services/station_fault_service.dart` |
-| `DSH-4` | HIGH | Search, view, suspend & reactivate driver accounts | `screens/users_screen.dart` + `services/user_admin_service.dart` |
-| `RPT-1..4` | MED / OPT | Daily/Weekly/Monthly reports, Utilization ranking, CSV/PDF export | `screens/reports_screen.dart` + `services/analytics_report_service.dart` |
+# Trigger a charger fault alert
+python backend/charger_simulator.py fault 1 "Overheating sensor triggered"
+```
+
+### 4. Fresh Database Setup (Optional)
+If deploying to a brand-new Supabase project, run the SQL scripts in order inside the Supabase SQL Editor:
+1. [`backend/schema.sql`](backend/schema.sql)
+2. [`backend/rpc_functions.sql`](backend/rpc_functions.sql)
+3. [`backend/seed_data.sql`](backend/seed_data.sql)
+
+See [`backend/README.md`](backend/README.md) for details.
 
 ---
 
-## 6 Must-Follow Rules (From Phase 2 Report)
+## Demo Accounts
 
-1. **No double bookings (`RSV-1`, `RSV-5`):** Reservation checks & writes MUST run inside one database transaction in `backend/rpc_functions.sql` (never check on the phone and write separately).
-2. **Save the quoted rate (`RSV-1`, `CHG-4`):** Store `quoted_price_per_kwh` on the reservation; calculate final cost as `round(kWh * recorded_rate, 2)`.
-3. **No duplicate charges (`CHG-5`):** If a simulated payment fails, retry with the **same `payment_reference`**.
-4. **Separate physical status from future slots (Sec 7.2):** A charger currently `Occupied` can still be reserved for a later time window (unless it is `OutOfService`).
-5. **GPS fallback (`SRC-1`, Sec 7.3):** If GPS is denied or maps fail, drivers must still pick a location manually and browse stations.
-6. **Strict security (`AUTH-1`, `DSH-4`, `STN-6`):** Drivers can only touch their own data; Suspended users cannot log in; Drivers cannot open the Admin Dashboard; Audit logs are strictly read-only.
+| Role | App | Email | Password | Notes |
+|---|---|---|---|---|
+| **SystemAdmin** | `web_dashboard` | `admin@chargespot.sa` | `Admin123!` | Full admin access |
+| **Driver 1** | `phone_app` | `driver1@chargespot.sa` | `Driver123!` | Saved CCS2/Type2 vehicles, 2 cards (`4242` & `0002`), receipts & seeded booking `CS-SEED-006` |
+| **Driver 2** | `phone_app` | `driver2@chargespot.sa` | `Driver123!` | Saved CHAdeMO vehicle |
+| **Suspended Driver** | `phone_app` | `suspended@chargespot.sa` | `Driver123!` | Demonstrates blocked login for suspended accounts |
+
+> **Testing payment retry:** Driver 1's card ending in `0002` simulates a failure on the first payment attempt and succeeds on retry while reusing the same `payment_reference`.
 
 ---
 
-## Helpful Notes
-- **Packages to add to `pubspec.yaml` when coding:** `supabase_flutter`, `intl`, plus `geolocator` / `flutter_map` / `qr_flutter` in `phone_app`, and `fl_chart` in `web_dashboard`.
-- **Git workflow:** `main` (demo-ready) <- `dev` (team integration) <- `feat/<story-id>-short-name`. Never push Supabase `service_role` keys to Git!
+## Testing & Documentation
+
+Run static analysis and automated tests for each Flutter application:
+
+```bash
+cd phone_app && flutter analyze && flutter test
+cd ../web_dashboard && flutter analyze && flutter test
+```
+
+Additional documentation:
+- [Setup, API Summary, Backup Log & Demo Guide](docs/setup_and_demo_guide.md)
+- [Test Plan & Verification Results](docs/test_plan.md)
+- [Backend Documentation](backend/README.md)
+- [Driver Mobile App Documentation](phone_app/README.md)
+- [Admin Web Dashboard Documentation](web_dashboard/README.md)

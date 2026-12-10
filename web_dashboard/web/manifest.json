@@ -1,11 +1,11 @@
 {
-    "name": "web_dashboard",
-    "short_name": "web_dashboard",
+    "name": "ChargeSpot Admin Dashboard",
+    "short_name": "ChargeSpot Admin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "ChargeSpot Administrator Web Dashboard — manage stations, chargers, users, faults, and reports.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

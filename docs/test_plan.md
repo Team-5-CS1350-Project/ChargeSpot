@@ -4,8 +4,8 @@
 > **Purpose:** Track automated & manual test execution across `phone_app`, `web_dashboard`, and `backend`.
 
 ## 1. Automated Verification
-- `phone_app`: `flutter analyze` (0 issues) & `flutter test` (`test/driver_flow_test.dart`) — Onboarding/sign-in validation, QR booking confirmation, cost calculation (`CHG-4`), compatibility filter & filtered price sort (`SRC-4`/`SRC-5`), reservation reminders (`RSV-7`), and digital receipt fields (`CHG-6`).
-- `web_dashboard`: `flutter analyze` (0 issues) & `flutter test` (`test/dashboard_test.dart`) — Coordinate/price validators, formatters, AdminLoginScreen validation & password recovery (`AUTH-3`), KPI & StatusBadge rendering, stale heartbeat detection (`IOT-3`), and CSV report export math (`RPT-2`/`RPT-4`).
+- `phone_app`: `flutter analyze` (0 issues) & `flutter test` (`test/driver_flow_test.dart`, 12/12 passing) — Onboarding/sign-in validation, QR booking confirmation, prepaid energy target & Maps button, cost calculation (`CHG-4`), vehicle details display, compatibility filter & nearest/price sort (`SRC-4`/`SRC-5`), energy duration estimation, reservation reminders (`RSV-7`), digital receipt fields (`CHG-6`), date picker flow, and Arabic localization (`NFR-1`).
+- `web_dashboard`: `flutter analyze` (0 issues) & `flutter test` (`test/dashboard_test.dart`, 7/7 passing) — Coordinate/price validators, formatters, AdminLoginScreen validation & password recovery (`AUTH-3`), KPI & StatusBadge rendering, stale heartbeat detection (`IOT-3`), and CSV report export math (`RPT-2`/`RPT-4`).
 - `backend`: `python -m py_compile backend/charger_simulator.py` & `--help` CLI verified.
 
 ## 2. Use-Case Test Matrix (Verified Against Live Supabase — 2026-12-09)
@@ -32,6 +32,6 @@
 - [x] **`NFR-7` Usability:** Main booking flow verified within `<= 5` steps (3 booking steps `Charger -> Time -> Confirm`; 5 taps end-to-end from selecting Reserve to confirmation). **Result: Pass.**
 - [x] **`NFR-4` Performance:** Live station search measured at **390ms** and dashboard queries at **1,391ms** (both well under `< 3s`).
 - [x] **`NFR-3` Backup & Recovery:** Restore integrity test executed & recorded in `docs/setup_and_demo_guide.md` (all 9 core tables matched 100%).
-- [x] **`NFR-9` Maintainability:** `flutter analyze` (0 issues) and `flutter test` pass in both `phone_app` (6/6) and `web_dashboard` (7/7); `flutter build web` succeeds.
+- [x] **`NFR-9` Maintainability:** `flutter analyze` (0 issues) and `flutter test` pass in both `phone_app` (12/12) and `web_dashboard` (7/7); `flutter build web` succeeds.
 - [ ] **`NFR-8` Compatibility:** Run final manual check on physical Android/iOS device and Chrome/Edge/Safari before presentation.
 - [ ] **`NFR-6` Availability:** Record uptime notes during demo period.

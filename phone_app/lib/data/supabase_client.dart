@@ -29,8 +29,6 @@ class AppConfig {
 
   /// Check-in grace period shown in UI countdowns [RSV-6].
   static const Duration checkInGracePeriod = Duration(minutes: 15);
-
-  // Optional [NFR-1]: Add Arabic localization toggle here if time allows.
 }
 
 /// Initializes the shared Supabase client once at app startup (`main.dart`).
