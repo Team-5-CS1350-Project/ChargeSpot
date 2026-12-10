@@ -68,13 +68,13 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Widget _field(TextEditingController c, String label, IconData icon, {bool secret = false, bool isEmail = false, String? Function(String)? check}) => Padding(
+  Widget _field(TextEditingController c, String label, IconData icon, {bool secret = false, bool isEmail = false, bool isPhone = false, bool optional = false, String? Function(String)? check}) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       controller: c,
       enabled: !busy,
       obscureText: secret && hidden,
-      keyboardType: isEmail ? TextInputType.emailAddress : TextInputType.text,
+      keyboardType: isEmail ? TextInputType.emailAddress : (isPhone ? TextInputType.phone : TextInputType.text),
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),
@@ -86,7 +86,11 @@ class _AuthScreenState extends State<AuthScreen> {
               )
             : null,
       ),
-      validator: (v) => check?.call(v ?? '') ?? ((v ?? '').trim().isEmpty ? 'Required' : null),
+      validator: (v) {
+        final text = v ?? '';
+        if (optional && text.trim().isEmpty) return null;
+        return check?.call(text) ?? (text.trim().isEmpty ? 'Required' : null);
+      },
     ),
   );
 
@@ -113,7 +117,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: Column(children: [
                   if (register) ...[
                     _field(name, 'Full Name', Icons.person_outline),
-                    _field(phone, 'Phone (optional)', Icons.phone_outlined, check: (_) => null),
+                    _field(phone, 'Phone (optional)', Icons.phone_outlined, isPhone: true, optional: true),
                   ],
                   if (!recovery)
                     _field(
