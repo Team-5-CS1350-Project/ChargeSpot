@@ -103,11 +103,11 @@ BEGIN
   -- ---------------------------------------------------------------------------
   -- 2. VEHICLES & SIMULATED PAYMENT METHODS [DRV-1, SRC-5, CHG-5]
   -- ---------------------------------------------------------------------------
-  INSERT INTO public.vehicles (driver_id, plate_number, connector_type, battery_capacity, is_default)
+  INSERT INTO public.vehicles (driver_id, label, plate_number, make, model, year, color, connector_type, battery_capacity, is_default)
   VALUES
-    (v_driver1_id, 'ABC-1234', 'CCS2',    75.00, true),
-    (v_driver1_id, 'KSA-9090', 'Type2',   60.00, false),
-    (v_driver2_id, 'EVR-5555', 'CHAdeMO', 62.00, true)
+    (v_driver1_id, 'Daily Tesla', 'ABC-1234', 'Tesla',   'Model 3',  2024, 'Pearl White', 'CCS2',    75.00, true),
+    (v_driver1_id, 'City EV',     'KSA-9090', 'Hyundai', 'Ioniq 5',  2023, 'Silver',      'Type2',   60.00, false),
+    (v_driver2_id, 'Commuter EV', 'EVR-5555', 'Nissan',  'Leaf',     2022, 'Blue',        'CHAdeMO', 62.00, true)
   ON CONFLICT (driver_id, plate_number) DO NOTHING;
 
   SELECT vehicle_id INTO v_veh1 FROM public.vehicles WHERE driver_id = v_driver1_id AND plate_number = 'ABC-1234';

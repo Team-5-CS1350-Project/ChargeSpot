@@ -12,16 +12,20 @@ class ReservationService {
     required int vehicleId,
     required DateTime start,
     required DateTime end,
+    double? targetKWh,
+    bool prepay = false,
+    int? paymentMethodId,
   }) async {
-    final data = await supabase.rpc(
-      'rpc_reserve_slot',
-      params: {
-        'p_charger_id': chargerId,
-        'p_vehicle_id': vehicleId,
-        'p_start_time': start.toUtc().toIso8601String(),
-        'p_end_time': end.toUtc().toIso8601String(),
-      },
-    );
+    final params = <String, dynamic>{
+      'p_charger_id': chargerId,
+      'p_vehicle_id': vehicleId,
+      'p_start_time': start.toUtc().toIso8601String(),
+      'p_end_time': end.toUtc().toIso8601String(),
+      'p_target_kwh': ?targetKWh,
+      if (prepay) 'p_prepay': true,
+      'p_payment_method_id': ?paymentMethodId,
+    };
+    final data = await supabase.rpc('rpc_reserve_slot', params: params);
     return Reservation.fromJson(Map<String, dynamic>.from(data));
   }
 
@@ -30,16 +34,16 @@ class ReservationService {
     required int newChargerId,
     required DateTime newStart,
     required DateTime newEnd,
+    double? targetKWh,
   }) async {
-    final data = await supabase.rpc(
-      'rpc_modify_reservation',
-      params: {
-        'p_reservation_id': reservationId,
-        'p_new_charger_id': newChargerId,
-        'p_new_start_time': newStart.toUtc().toIso8601String(),
-        'p_new_end_time': newEnd.toUtc().toIso8601String(),
-      },
-    );
+    final params = <String, dynamic>{
+      'p_reservation_id': reservationId,
+      'p_new_charger_id': newChargerId,
+      'p_new_start_time': newStart.toUtc().toIso8601String(),
+      'p_new_end_time': newEnd.toUtc().toIso8601String(),
+      'p_target_kwh': ?targetKWh,
+    };
+    final data = await supabase.rpc('rpc_modify_reservation', params: params);
     return Reservation.fromJson(Map<String, dynamic>.from(data));
   }
 
@@ -71,7 +75,7 @@ class ReservationService {
     await expireNoShows();
     final rows = await supabase
         .from('reservations')
-        .select('*, chargers(port_id, stations(name))')
+        .select('*, chargers(port_id, stations(name, latitude, longitude))')
         .eq('driver_id', uid)
         .inFilter('status', ['Confirmed', 'CheckedIn'])
         .order('start_time', ascending: true);

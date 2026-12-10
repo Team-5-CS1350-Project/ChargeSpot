@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/models.dart';
@@ -27,8 +28,13 @@ class MainApp extends StatelessWidget {
     valueListenable: appLocale,
     builder: (context, locale, _) => MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'ChargeSpot Driver',
+      title: 'ChargeSpot',
       locale: locale,
+      supportedLocales: const [Locale('en'), Locale('ar')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
       theme: chargeTheme(),
       builder: (context, child) => Directionality(
         textDirection: locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
@@ -38,7 +44,17 @@ class MainApp extends StatelessWidget {
         future: initialization,
         builder: (context, snap) {
           if (snap.hasError) {
-            return Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('ChargeSpot could not start.\n${snap.error}', textAlign: TextAlign.center))));
+            return Scaffold(
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    '${tr(context, 'ChargeSpot could not start.', 'تعذر تشغيل ChargeSpot.')}\n${snap.error}',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            );
           }
           if (snap.connectionState != ConnectionState.done) return const Scaffold(body: Center(child: Brand()));
           return const _AuthGate();
@@ -112,9 +128,27 @@ class _AuthGateState extends State<_AuthGate> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Brand(),
                 const SizedBox(height: 16),
-                Text(snap.error?.toString() ?? 'An active driver account is required.', textAlign: TextAlign.center),
-                if (snap.hasError) TextButton(onPressed: () => setState(() { profile = auth.getCurrentProfile(); }), child: const Text('Retry')),
-                TextButton(onPressed: () async { try { await auth.signOut(); } catch (e) { if (context.mounted) notifyUser(context, e); } }, child: const Text('Sign Out')),
+                Text(
+                  snap.error != null
+                      ? localizeError(context, snap.error!)
+                      : tr(context, 'An active driver account is required.', 'يتطلب حساب سائق نشط.'),
+                  textAlign: TextAlign.center,
+                ),
+                if (snap.hasError)
+                  TextButton(
+                    onPressed: () => setState(() { profile = auth.getCurrentProfile(); }),
+                    child: Text(tr(context, 'Retry', 'إعادة المحاولة')),
+                  ),
+                TextButton(
+                  onPressed: () async {
+                    try {
+                      await auth.signOut();
+                    } catch (e) {
+                      if (context.mounted) notifyUser(context, e);
+                    }
+                  },
+                  child: Text(tr(context, 'Sign Out', 'تسجيل الخروج')),
+                ),
               ]),
             ),
           ),
@@ -158,7 +192,11 @@ class _DriverShellState extends State<_DriverShell> {
     final pages = [
       _buildHome(),
       StationsScreen(refreshTick: stationsTick, onBooked: () => select(3), onWalkInStarted: () => select(2, reloadCharge: true)),
-      ChargingScreen(key: ValueKey(chargeVersion), reference: reference),
+      ChargingScreen(
+        key: ValueKey(chargeVersion),
+        reference: reference,
+        onSessionEnded: () => setState(() => stationsTick++),
+      ),
       MyReservationsScreen(key: ValueKey(bookingVersion), onCheckIn: (code) => select(2, bookingReference: code)),
       ProfileScreen(key: ValueKey(profileVersion), profile: widget.driver),
     ];
@@ -194,7 +232,9 @@ class _DriverShellState extends State<_DriverShell> {
       final (vehicles, bookings) = data;
       final vehicle = vehicles.firstOrNull, booking = bookings.firstOrNull;
       final h = DateTime.now().hour;
-      final greeting = h < 12 ? 'Good Morning' : (h < 18 ? 'Good Afternoon' : 'Good Evening');
+      final greeting = h < 12
+          ? tr(context, 'Good Morning,', 'صباح الخير،')
+          : (h < 18 ? tr(context, 'Good Afternoon,', 'مساء الخير،') : tr(context, 'Good Evening,', 'مساء النور،'));
       final name = widget.driver.fullName.trim().split(RegExp(r'\s+')).first;
       return ListView(children: [
         DecoratedBox(
@@ -202,24 +242,47 @@ class _DriverShellState extends State<_DriverShell> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 23),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('$greeting,', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
-              Text(name.isEmpty ? 'Driver' : name, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
+              Text(greeting, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+              Text(name.isEmpty ? tr(context, 'Driver', 'سائق') : name, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
               const SizedBox(height: 18),
               ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: SizedBox(
-                  height: 124,
+                  height: 132,
                   child: Stack(fit: StackFit.expand, children: [
                     const ChargeHero(),
-                    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xf04b1708), Color(0x064b1708)]))),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: AlignmentDirectional.centerStart,
+                          end: AlignmentDirectional.centerEnd,
+                          colors: const [Color(0xf04b1708), Color(0x064b1708)],
+                        ),
+                      ),
+                    ),
                     Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                          const Text('My Vehicle', style: TextStyle(color: Colors.white)),
-                          Text(vehicle?.plateNumber ?? 'Add a Vehicle', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                          if (vehicle != null) Text('${vehicle.connectorType} · ${vehicle.batteryCapacity.toStringAsFixed(0)} kWh', style: const TextStyle(color: Colors.white)),
+                          Text(tr(context, 'My Vehicle', 'مركبتي'), style: const TextStyle(color: Colors.white70)),
+                          Text(
+                            vehicle?.displayName ?? tr(context, 'Add a Vehicle', 'أضف مركبة'),
+                            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                          ),
+                          if (vehicle != null) ...[
+                            if (vehicle.label.trim().isNotEmpty)
+                              Text(
+                                [vehicle.plateNumber, if (vehicle.specsSummary != null) vehicle.specsSummary!].join(' · '),
+                                style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            Text(
+                              '${vehicle.connectorType} · ${vehicle.batteryCapacity.toStringAsFixed(0)} ${kwhUnit(context)}',
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ],
                         ]),
                       ),
                     ),
@@ -234,25 +297,25 @@ class _DriverShellState extends State<_DriverShell> {
           padding: const EdgeInsets.all(16),
           child: Column(children: [
             Row(children: [
-              _quick(Icons.location_on, 'Find Station', () => select(1)),
-              _quick(Icons.event_available, 'Reserve', () => select(1)),
-              _quick(Icons.calendar_month, 'My Bookings', () => select(3)),
-              _quick(Icons.history, 'History', () => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
+              _quick(Icons.location_on, tr(context, 'Find Station', 'محطة قريبة'), () => select(1)),
+              _quick(Icons.event_available, tr(context, 'Reserve', 'احجز الآن'), () => select(1)),
+              _quick(Icons.calendar_month, tr(context, 'My Bookings', 'حجوزاتي'), () => select(3)),
+              _quick(Icons.history, tr(context, 'History', 'السجل'), () => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
             ]),
             const SizedBox(height: 22),
             Row(children: [
-              const Expanded(child: Text('Upcoming Reservation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
-              TextButton(onPressed: () => select(3), child: const Text('View All')),
+              Expanded(child: Text(tr(context, 'Upcoming Reservation', 'الحجز القادم'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+              TextButton(onPressed: () => select(3), child: Text(tr(context, 'View All', 'عرض الكل'))),
             ]),
             Surface(
               child: booking == null
-                  ? const Text('No upcoming reservations.')
+                  ? Text(tr(context, 'No upcoming reservations.', 'لا توجد حجوزات قادمة.'))
                   : ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const StationIcon(),
-                      title: Text(booking.stationName ?? 'Charging Station', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      title: Text(booking.stationName ?? tr(context, 'Charging Station', 'محطة شحن'), style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text('${localDate(context, booking.startTime)} · ${localTime(context, booking.startTime)} – ${localTime(context, booking.endTime)}'),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: Icon(trailingChevron(context)),
                       onTap: () => select(3),
                     ),
             ),

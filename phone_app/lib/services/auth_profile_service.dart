@@ -100,7 +100,12 @@ class AuthProfileService {
   }
 
   Future<Vehicle> addVehicle({
+    required String label,
     required String plate,
+    String? make,
+    String? model,
+    int? year,
+    String? color,
     required String connector,
     required double batteryKWh,
     bool isDefault = false,
@@ -111,11 +116,19 @@ class AuthProfileService {
           .update({'is_default': false})
           .eq('driver_id', _uid);
     }
+    final cleanMake = make?.trim();
+    final cleanModel = model?.trim();
+    final cleanColor = color?.trim();
     final row = await supabase
         .from('vehicles')
         .insert({
           'driver_id': _uid,
+          'label': label.trim(),
           'plate_number': plate.trim().toUpperCase(),
+          'make': cleanMake == null || cleanMake.isEmpty ? null : cleanMake,
+          'model': cleanModel == null || cleanModel.isEmpty ? null : cleanModel,
+          'year': year,
+          'color': cleanColor == null || cleanColor.isEmpty ? null : cleanColor,
           'connector_type': connector,
           'battery_capacity': batteryKWh,
           'is_default': isDefault,
@@ -190,14 +203,27 @@ class AuthProfileService {
 
   Future<void> updateVehicle(
     int id, {
+    required String label,
     required String plate,
+    String? make,
+    String? model,
+    int? year,
+    String? color,
     required String connector,
     required double batteryKWh,
   }) async {
+    final cleanMake = make?.trim();
+    final cleanModel = model?.trim();
+    final cleanColor = color?.trim();
     await supabase
         .from('vehicles')
         .update({
+          'label': label.trim(),
           'plate_number': plate.trim().toUpperCase(),
+          'make': cleanMake == null || cleanMake.isEmpty ? null : cleanMake,
+          'model': cleanModel == null || cleanModel.isEmpty ? null : cleanModel,
+          'year': year,
+          'color': cleanColor == null || cleanColor.isEmpty ? null : cleanColor,
           'connector_type': connector,
           'battery_capacity': batteryKWh,
         })
@@ -224,7 +250,7 @@ class AuthProfileService {
   Future<List<Reservation>> getReservationHistory() async {
     final rows = await supabase
         .from('reservations')
-        .select('*, chargers(port_id, stations(name))')
+        .select('*, chargers(port_id, stations(name, latitude, longitude))')
         .eq('driver_id', _uid)
         .order('start_time', ascending: false);
     return rows.map(Reservation.fromJson).toList();

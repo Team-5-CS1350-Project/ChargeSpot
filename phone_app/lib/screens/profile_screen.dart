@@ -16,7 +16,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late Future<(List<Vehicle>, List<PaymentMethod>)> data = _load();
   bool busy = false;
 
-  Future<(List<Vehicle>, List<PaymentMethod>)> _load() => (service.getVehicles(), service.getPaymentMethods()).wait;
+  Future<(List<Vehicle>, List<PaymentMethod>)> _load() =>
+      (service.getVehicles(), service.getPaymentMethods()).wait;
   void _refresh() => setState(() { data = _load(); });
 
   Future<void> _run(Future<void> Function() task) async {
@@ -34,28 +35,107 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _vehicleDialog({Vehicle? v, bool first = false}) async {
     final form = GlobalKey<FormState>();
-    final plate = TextEditingController(text: v?.plateNumber), cap = TextEditingController(text: v?.batteryCapacity.toString());
-    var connector = v?.connectorType ?? kConnectors.first, isDefault = v?.isDefault ?? first;
+    final carName = TextEditingController(text: v?.label.isNotEmpty == true ? v!.label : '');
+    final plate = TextEditingController(text: v?.plateNumber);
+    final make = TextEditingController(text: v?.make);
+    final model = TextEditingController(text: v?.model);
+    final year = TextEditingController(text: v?.year?.toString());
+    final color = TextEditingController(text: v?.color);
+    final cap = TextEditingController(text: v?.batteryCapacity.toString());
+    var connector = v?.connectorType ?? kConnectors.first;
+    var isDefault = v?.isDefault ?? first;
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: Text(v == null ? 'Add Vehicle' : 'Edit Vehicle'),
+          title: Text(v == null ? tr(ctx, 'Add Vehicle', 'إضافة مركبة') : tr(ctx, 'Edit Vehicle', 'تعديل المركبة')),
           scrollable: true,
           content: Form(
             key: form,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextFormField(
+                controller: carName,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: tr(ctx, 'Car Name / Label *', 'اسم / تسمية السيارة *'),
+                  hintText: tr(ctx, 'e.g. Daily Tesla, Family SUV', 'مثال: سيارتي اليومية، سيارة العائلة'),
+                ),
+                validator: (x) => (x ?? '').trim().isEmpty
+                    ? tr(ctx, 'Enter a car name or label', 'أدخل اسم أو تسمية للسيارة')
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
                 controller: plate,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(labelText: 'Plate Number'),
-                validator: (x) => (x ?? '').trim().isEmpty ? 'Enter a plate number' : null,
+                decoration: InputDecoration(labelText: tr(ctx, 'Plate Number *', 'رقم اللوحة *')),
+                validator: (x) => (x ?? '').trim().isEmpty
+                    ? tr(ctx, 'Enter a plate number', 'أدخل رقم اللوحة')
+                    : null,
               ),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: make,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: tr(ctx, 'Make (optional)', 'الشركة (اختياري)'),
+                      hintText: tr(ctx, 'Tesla', 'تسلا'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextFormField(
+                    controller: model,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: tr(ctx, 'Model (optional)', 'الموديل (اختياري)'),
+                      hintText: tr(ctx, 'Model 3', 'موديل 3'),
+                    ),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: year,
+                    keyboardType: TextInputType.number,
+                    maxLength: 4,
+                    decoration: InputDecoration(
+                      labelText: tr(ctx, 'Year (optional)', 'السنة (اختياري)'),
+                      hintText: '2025',
+                      counterText: '',
+                    ),
+                    validator: (x) {
+                      final t = (x ?? '').trim();
+                      if (t.isEmpty) return null;
+                      final n = int.tryParse(t);
+                      return n == null || n < 1990 || n > 2035
+                          ? tr(ctx, 'Enter 1990–2035', 'أدخل سنة بين 1990 و2035')
+                          : null;
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextFormField(
+                    controller: color,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: tr(ctx, 'Color (optional)', 'اللون (اختياري)'),
+                      hintText: tr(ctx, 'White', 'أبيض'),
+                    ),
+                  ),
+                ),
+              ]),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 initialValue: connector,
-                decoration: const InputDecoration(labelText: 'Connector'),
+                decoration: InputDecoration(labelText: tr(ctx, 'Connector *', 'نوع الموصل *')),
                 items: kConnectors.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                 onChanged: (c) { if (c != null) connector = c; },
               ),
@@ -63,37 +143,67 @@ class _ProfileScreenState extends State<ProfileScreen> {
               TextFormField(
                 controller: cap,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Battery Capacity (kWh)'),
-                validator: (x) { final n = double.tryParse(x ?? ''); return n == null || !n.isFinite || n <= 0 ? 'Enter a positive capacity' : null; },
+                decoration: InputDecoration(labelText: tr(ctx, 'Battery Capacity (kWh) *', 'سعة البطارية (ك.و.س) *')),
+                validator: (x) {
+                  final n = double.tryParse(x ?? '');
+                  return n == null || !n.isFinite || n <= 0
+                      ? tr(ctx, 'Enter a positive capacity', 'أدخل سعة بطارية موجبة')
+                      : null;
+                },
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Set as default'),
+                title: Text(tr(ctx, 'Set as default', 'تعيين كافتراضية')),
                 value: isDefault,
                 onChanged: v?.isDefault == true ? null : (x) => setS(() => isDefault = x),
               ),
             ]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Save')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(ctx, 'Cancel', 'إلغاء'))),
+            FilledButton(
+              onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); },
+              child: Text(tr(ctx, 'Save', 'حفظ')),
+            ),
           ],
         ),
       ),
     );
     if (ok == true && mounted) {
       await _run(() async {
-        final kwh = double.parse(cap.text);
+        final kwh = double.parse(cap.text.trim());
+        final parsedYear = year.text.trim().isEmpty ? null : int.parse(year.text.trim());
         if (v == null) {
-          await service.addVehicle(plate: plate.text, connector: connector, batteryKWh: kwh, isDefault: isDefault);
+          await service.addVehicle(
+            label: carName.text,
+            plate: plate.text,
+            make: make.text,
+            model: model.text,
+            year: parsedYear,
+            color: color.text,
+            connector: connector,
+            batteryKWh: kwh,
+            isDefault: isDefault,
+          );
         } else {
-          await service.updateVehicle(v.vehicleId, plate: plate.text, connector: connector, batteryKWh: kwh);
+          await service.updateVehicle(
+            v.vehicleId,
+            label: carName.text,
+            plate: plate.text,
+            make: make.text,
+            model: model.text,
+            year: parsedYear,
+            color: color.text,
+            connector: connector,
+            batteryKWh: kwh,
+          );
           if (isDefault && !v.isDefault) await service.setDefaultVehicle(v.vehicleId);
         }
       });
     }
-    plate.dispose();
-    cap.dispose();
+    for (final c in [carName, plate, make, model, year, color, cap]) {
+      c.dispose();
+    }
   }
 
   Future<void> _paymentDialog(bool first) async {
@@ -105,29 +215,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: const Text('Add Simulated Card'),
+          title: Text(tr(ctx, 'Add Simulated Card', 'إضافة بطاقة تجريبية')),
           scrollable: true,
           content: Form(
             key: form,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('Use a fictional card label and four test digits.'),
+              Text(tr(ctx, 'Use a fictional card label and four test digits.', 'استخدم اسم بطاقة تجريبي وآخر أربعة أرقام تجريبية.')),
               const SizedBox(height: 12),
-              TextFormField(controller: label, decoration: const InputDecoration(labelText: 'Card Label'), validator: (x) => (x ?? '').trim().isEmpty ? 'Enter a label' : null),
+              TextFormField(
+                controller: label,
+                decoration: InputDecoration(labelText: tr(ctx, 'Card Label', 'اسم البطاقة')),
+                validator: (x) => (x ?? '').trim().isEmpty ? tr(ctx, 'Enter a label', 'أدخل اسم البطاقة') : null,
+              ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: last4,
                 keyboardType: TextInputType.number,
                 maxLength: 4,
-                decoration: const InputDecoration(labelText: 'Last Four Test Digits'),
-                validator: (x) => RegExp(r'^\d{4}$').hasMatch(x ?? '') ? null : 'Enter four digits',
+                decoration: InputDecoration(labelText: tr(ctx, 'Last Four Test Digits', 'آخر أربعة أرقام تجريبية')),
+                validator: (x) => RegExp(r'^\d{4}$').hasMatch(x ?? '') ? null : tr(ctx, 'Enter four digits', 'أدخل أربعة أرقام'),
               ),
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Set as default'), value: isDefault, onChanged: (x) => setS(() => isDefault = x)),
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Simulate first payment failure'), value: failOnce, onChanged: (x) => setS(() => failOnce = x)),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr(ctx, 'Set as default', 'تعيين كافتراضية')),
+                value: isDefault,
+                onChanged: (x) => setS(() => isDefault = x),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr(ctx, 'Simulate first payment failure', 'محاكاة فشل أول عملية دفع')),
+                value: failOnce,
+                onChanged: (x) => setS(() => failOnce = x),
+              ),
             ]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Save')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(ctx, 'Cancel', 'إلغاء'))),
+            FilledButton(
+              onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); },
+              child: Text(tr(ctx, 'Save', 'حفظ')),
+            ),
           ],
         ),
       ),
@@ -140,16 +267,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _remove(String name, Future<void> Function() task) async {
-    if (await confirmDialog(context, 'Remove $name?', confirm: 'Remove') && mounted) await _run(task);
+    if (await confirmDialog(
+          context,
+          tr(context, 'Remove $name?', 'إزالة $name؟'),
+          cancel: tr(context, 'Cancel', 'إلغاء'),
+          confirm: tr(context, 'Remove', 'إزالة'),
+        ) &&
+        mounted) {
+      await _run(task);
+    }
   }
 
   Future<void> deactivateAccount() async {
     final ok = await confirmDialog(
       context,
-      'Deactivate Account?',
-      body: 'Cancel any active reservations first. You will be signed out and unable to sign back in until reactivated by an admin.',
-      cancel: 'Keep Account',
-      confirm: 'Deactivate',
+      tr(context, 'Deactivate Account?', 'تعطيل الحساب؟'),
+      body: tr(
+        context,
+        'Cancel any active reservations first. You will be signed out and unable to sign back in until reactivated by an admin.',
+        'قم بإلغاء أي حجوزات نشطة أولًا. سيتم تسجيل خروجك ولن تتمكن من الدخول حتى يعيد المشرف تفعيل حسابك.',
+      ),
+      cancel: tr(context, 'Keep Account', 'إبقاء الحساب'),
+      confirm: tr(context, 'Deactivate', 'تعطيل'),
     );
     if (ok && mounted) await _run(service.deactivateAccount);
   }
@@ -162,7 +301,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final (vehicles, methods) = items;
       final p = widget.profile;
       return ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Profile', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+        Text(tr(context, 'Profile', 'حسابي'), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
         Surface(
           child: ListTile(
@@ -175,25 +314,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 14),
         Surface(
           child: Column(children: [
-            _section('My Vehicles', 'Add Vehicle', () => _vehicleDialog(first: vehicles.isEmpty)),
-            if (vehicles.isEmpty) const ListTile(title: Text('No vehicles added.')),
+            _section(tr(context, 'My Vehicles', 'مركباتي'), tr(context, 'Add Vehicle', 'إضافة مركبة'), () => _vehicleDialog(first: vehicles.isEmpty)),
+            if (vehicles.isEmpty) ListTile(title: Text(tr(context, 'No vehicles added.', 'لم تتم إضافة أي مركبة.'))),
             for (final v in vehicles)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.directions_car_outlined, color: orange),
-                title: Text(v.plateNumber),
-                subtitle: Text('${v.connectorType} · ${v.batteryCapacity.toStringAsFixed(1)} kWh${v.isDefault ? ' · Default' : ''}'),
+                title: Text(v.displayName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text([
+                  if (v.label.trim().isNotEmpty) v.plateNumber,
+                  if (v.specsSummary != null) v.specsSummary!,
+                  '${v.connectorType} · ${v.batteryCapacity.toStringAsFixed(1)} ${kwhUnit(context)}${v.isDefault ? ' · ${tr(context, 'Default', 'افتراضية')}' : ''}',
+                ].join('\n')),
+                isThreeLine: v.specsSummary != null,
                 trailing: PopupMenuButton<String>(
                   enabled: !busy,
                   onSelected: (a) {
                     if (a == 'edit') _vehicleDialog(v: v);
                     if (a == 'default') _run(() => service.setDefaultVehicle(v.vehicleId));
-                    if (a == 'remove') _remove(v.plateNumber, () => service.deleteVehicle(v.vehicleId));
+                    if (a == 'remove') _remove(v.displayName, () => service.deleteVehicle(v.vehicleId));
                   },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    if (!v.isDefault) const PopupMenuItem(value: 'default', child: Text('Set as default')),
-                    const PopupMenuItem(value: 'remove', child: Text('Remove')),
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem(value: 'edit', child: Text(tr(ctx, 'Edit', 'تعديل'))),
+                    if (!v.isDefault) PopupMenuItem(value: 'default', child: Text(tr(ctx, 'Set as default', 'تعيين كافتراضية'))),
+                    PopupMenuItem(value: 'remove', child: Text(tr(ctx, 'Remove', 'إزالة'))),
                   ],
                 ),
               ),
@@ -202,22 +346,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 14),
         Surface(
           child: Column(children: [
-            _section('Simulated Payment Methods', 'Add Card', () => _paymentDialog(methods.isEmpty)),
-            if (methods.isEmpty) const ListTile(title: Text('No simulated cards added.')),
+            _section(tr(context, 'Simulated Payment Methods', 'وسائل الدفع التجريبية'), tr(context, 'Add Card', 'إضافة بطاقة'), () => _paymentDialog(methods.isEmpty)),
+            if (methods.isEmpty) ListTile(title: Text(tr(context, 'No simulated cards added.', 'لم تتم إضافة أي بطاقة.'))),
             for (final m in methods)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.credit_card_outlined, color: orange),
                 title: Text('${m.label} •••• ${m.last4}'),
-                subtitle: m.isDefault ? const Text('Default') : null,
+                subtitle: m.isDefault ? Text(tr(context, 'Default', 'افتراضية')) : null,
                 trailing: PopupMenuButton<String>(
                   enabled: !busy,
                   onSelected: (a) => a == 'default'
                       ? _run(() => service.setDefaultPaymentMethod(m.paymentMethodId))
-                      : _remove('card ending in ${m.last4}', () => service.deletePaymentMethod(m.paymentMethodId)),
-                  itemBuilder: (_) => [
-                    if (!m.isDefault) const PopupMenuItem(value: 'default', child: Text('Set as default')),
-                    const PopupMenuItem(value: 'remove', child: Text('Remove')),
+                      : _remove(tr(context, 'card ending in ${m.last4}', 'البطاقة المنتهية بـ ${m.last4}'), () => service.deletePaymentMethod(m.paymentMethodId)),
+                  itemBuilder: (ctx) => [
+                    if (!m.isDefault) PopupMenuItem(value: 'default', child: Text(tr(ctx, 'Set as default', 'تعيين كافتراضية'))),
+                    PopupMenuItem(value: 'remove', child: Text(tr(ctx, 'Remove', 'إزالة'))),
                   ],
                 ),
               ),
@@ -229,7 +373,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.history, color: orange),
             title: Text(tr(context, 'Charging & Booking History', 'سجل الشحن والحجوزات')),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: Icon(trailingChevron(context)),
             onTap: () => Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const HistoryScreen())),
           ),
         ),
@@ -239,12 +383,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.language, color: orange),
             title: Text(tr(context, 'Arabic (العربية)', 'اللغة العربية')),
+            subtitle: Text(tr(context, 'Switch app interface to Arabic', 'التبديل إلى اللغة الإنجليزية')),
             value: isArabic(context),
             onChanged: (ar) => appLocale.value = Locale(ar ? 'ar' : 'en'),
           ),
         ),
         const SizedBox(height: 16),
-        OutlinedButton.icon(onPressed: busy ? null : () => _run(service.signOut), icon: const Icon(Icons.logout), label: Text(tr(context, 'Sign Out', 'تسجيل الخروج'))),
+        OutlinedButton.icon(
+          onPressed: busy ? null : () => _run(service.signOut),
+          icon: const Icon(Icons.logout),
+          label: Text(tr(context, 'Sign Out', 'تسجيل الخروج')),
+        ),
         const SizedBox(height: 8),
         TextButton.icon(
           onPressed: busy ? null : deactivateAccount,

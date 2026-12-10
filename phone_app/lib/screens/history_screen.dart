@@ -45,14 +45,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.bolt, color: orange),
-                    title: Text(s.stationName ?? 'Charging Station'),
-                    subtitle: Text('${localDate(context, s.startedAt)} · ${s.energyKWh.toStringAsFixed(1)} kWh'),
+                    title: Text(s.stationName ?? tr(context, 'Charging Station', 'محطة شحن')),
+                    subtitle: Text('${localDate(context, s.startedAt)} · ${s.energyKWh.toStringAsFixed(1)} ${kwhUnit(context)}'),
                     trailing: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(money(s.totalCost), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(money(s.totalCost, context), style: const TextStyle(fontWeight: FontWeight.w700)),
                         if (s.paymentStatus != null) ...[
                           const SizedBox(height: 2),
                           StatusBadge(s.paymentStatus!),
@@ -69,7 +69,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.event_available, color: orange),
-                    title: Text(b.stationName ?? 'Charging Station'),
+                    title: Text(b.stationName ?? tr(context, 'Charging Station', 'محطة شحن')),
                     subtitle: Text('${localDate(context, b.startTime)} · ${b.bookingReference}'),
                     trailing: StatusBadge(b.status),
                   ),
@@ -119,13 +119,16 @@ class _HistoryReceiptState extends State<_HistoryReceipt> {
         future: data,
         onRetry: () => setState(() { data = widget.retry(); }),
         builder: (r) => r == null
-            ? const Text('A receipt is not available for this session.')
+            ? Text(tr(context, 'A receipt is not available for this session.', 'الإيصال غير متاح لهذه الجلسة.'))
             : SingleChildScrollView(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   ReceiptDetails(receipt: r, stationFallback: widget.session.stationName, duration: widget.session.endedAt?.difference(widget.session.startedAt)),
                   if (r.status == 'Failed') ...[
                     const SizedBox(height: 12),
-                    ChargeButton(retrying ? 'Retrying…' : 'Retry Payment', retrying ? null : _retryPayment),
+                    ChargeButton(
+                      retrying ? tr(context, 'Retrying…', 'جارٍ إعادة المحاولة…') : tr(context, 'Retry Payment', 'إعادة الدفع'),
+                      retrying ? null : _retryPayment,
+                    ),
                   ],
                 ]),
               ),

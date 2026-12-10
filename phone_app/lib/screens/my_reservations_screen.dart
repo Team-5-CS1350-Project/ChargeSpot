@@ -7,16 +7,26 @@ import 'reserve_slot_screen.dart';
 import 'ui_helpers.dart';
 
 /// Builds a reminder message when a booking is near start or check-in deadline [RSV-7].
-String? buildReservationReminder(List<Reservation> bookings, DateTime now, int leadMinutes) {
+String? buildReservationReminder(
+  List<Reservation> bookings,
+  DateTime now,
+  int leadMinutes, {
+  bool arabic = false,
+}) {
   for (final b in bookings) {
     if (b.status != 'Confirmed') continue;
     final toStart = b.startTime.difference(now).inMinutes;
     final toDeadline = b.checkInDeadline.difference(now).inMinutes;
+    final place = b.stationName ?? b.bookingReference;
     if (toStart <= 0 && toDeadline >= 0) {
-      return 'Check in now for ${b.stationName ?? b.bookingReference} — ${toDeadline + 1} min left before grace period ends.';
+      return arabic
+          ? 'سجّل وصولك الآن في $place — متبقي ${toDeadline + 1} دقيقة قبل انتهاء فترة السماح.'
+          : 'Check in now for $place — ${toDeadline + 1} min left before grace period ends.';
     }
     if (toStart > 0 && toStart <= leadMinutes) {
-      return 'Upcoming reservation at ${b.stationName ?? b.bookingReference} starts in $toStart min.';
+      return arabic
+          ? 'حجزك القادم في $place يبدأ خلال $toStart دقيقة.'
+          : 'Upcoming reservation at $place starts in $toStart min.';
     }
   }
   return null;
@@ -77,10 +87,10 @@ class _MyReservationsScreenState extends State<MyReservationsScreen> {
   Future<void> _cancel(Reservation b) async {
     final ok = await confirmDialog(
       context,
-      'Cancel reservation?',
-      body: 'This will release the reserved time slot.',
-      cancel: 'Keep Booking',
-      confirm: 'Cancel Booking',
+      tr(context, 'Cancel reservation?', 'إلغاء الحجز؟'),
+      body: tr(context, 'This will release the reserved time slot.', 'سيؤدي هذا إلى تحرير الوقت المحجوز.'),
+      cancel: tr(context, 'Keep Booking', 'إبقاء الحجز'),
+      confirm: tr(context, 'Cancel Booking', 'إلغاء الحجز'),
     );
     if (ok && mounted) await _perform(() => service.cancelReservation(b.reservationId));
   }
@@ -90,7 +100,9 @@ class _MyReservationsScreenState extends State<MyReservationsScreen> {
         .where((s) => s.chargers.any((c) => c.chargerId == b.chargerId))
         .firstOrNull;
     if (!mounted) return;
-    if (station == null) throw StateError('The original station is no longer available.');
+    if (station == null) {
+      throw StateError(tr(context, 'The original station is no longer available.', 'المحطة الأصلية لم تعد متاحة.'));
+    }
     await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => ReserveSlotScreen(station: station, existing: b)));
   });
 
@@ -99,16 +111,21 @@ class _MyReservationsScreenState extends State<MyReservationsScreen> {
     Padding(
       padding: const EdgeInsets.fromLTRB(18, 12, 10, 6),
       child: Row(children: [
-        Expanded(child: Text('My Bookings', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900))),
+        Expanded(child: Text(tr(context, 'My Bookings', 'حجوزاتي'), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900))),
         PopupMenuButton<int>(
-          tooltip: 'Reminder time',
+          tooltip: tr(context, 'Reminder time', 'وقت التذكير'),
           icon: const Icon(Icons.notifications_active_outlined),
           onSelected: (m) => setState(() => reminderMinutes = m),
-          itemBuilder: (_) => [
-            for (final m in const [15, 30, 60]) CheckedPopupMenuItem(value: m, checked: reminderMinutes == m, child: Text('Remind $m min before')),
+          itemBuilder: (ctx) => [
+            for (final m in const [15, 30, 60])
+              CheckedPopupMenuItem(
+                value: m,
+                checked: reminderMinutes == m,
+                child: Text(tr(ctx, 'Remind $m min before', 'تذكير قبل $m دقيقة')),
+              ),
           ],
         ),
-        IconButton(tooltip: 'Refresh bookings', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+        IconButton(tooltip: tr(context, 'Refresh bookings', 'تحديث الحجوزات'), onPressed: _refresh, icon: const Icon(Icons.refresh)),
       ]),
     ),
     Expanded(
@@ -116,8 +133,8 @@ class _MyReservationsScreenState extends State<MyReservationsScreen> {
         future: bookings,
         onRetry: _refresh,
         builder: (items) {
-          if (items.isEmpty) return const Center(child: Text('No upcoming bookings.'));
-          final alert = buildReservationReminder(items, DateTime.now(), reminderMinutes);
+          if (items.isEmpty) return Center(child: Text(tr(context, 'No upcoming bookings.', 'لا توجد حجوزات قادمة.')));
+          final alert = buildReservationReminder(items, DateTime.now(), reminderMinutes, arabic: isArabic(context));
           return ListView(padding: const EdgeInsets.all(16), children: [
             if (alert != null) ...[
               Surface(
@@ -143,16 +160,41 @@ class _MyReservationsScreenState extends State<MyReservationsScreen> {
     final now = DateTime.now(), confirmed = b.status == 'Confirmed';
     final upcoming = confirmed && b.startTime.isAfter(now);
     final checkIn = confirmed && !now.isBefore(b.startTime.subtract(const Duration(minutes: 10))) && now.isBefore(b.checkInDeadline) && now.isBefore(b.endTime);
+    final minsToStart = b.startTime.difference(now).inMinutes + 1;
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.ev_station, color: orange),
-          title: Text(b.stationName ?? 'Charging Station', style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text('${b.portId ?? 'Charger'} · ${localDate(context, b.startTime)}\n${localTime(context, b.startTime)} – ${localTime(context, b.endTime)}'),
+          title: Text(b.stationName ?? tr(context, 'Charging Station', 'محطة شحن'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text('${b.portId ?? tr(context, 'Charger', 'الشاحن')} · ${localDate(context, b.startTime)}\n${localTime(context, b.startTime)} – ${localTime(context, b.endTime)}'),
           trailing: StatusBadge(b.status),
         ),
-        Text(upcoming ? 'Starts in ${b.startTime.difference(now).inMinutes + 1} min' : 'Check-in deadline · ${localTime(context, b.checkInDeadline)}'),
+        Text(
+          upcoming
+              ? tr(context, 'Starts in $minsToStart min', 'يبدأ خلال $minsToStart دقيقة')
+              : '${tr(context, 'Check-in deadline', 'آخر موعد لتسجيل الوصول')} · ${localTime(context, b.checkInDeadline)}',
+        ),
+        if (b.targetKWh != null || b.isPrepaid) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (b.targetKWh != null)
+                Text(
+                  tr(
+                    context,
+                    'Target: ${b.targetKWh!.toStringAsFixed(1)} kWh (Auto-disconnect)',
+                    'الهدف: ${b.targetKWh!.toStringAsFixed(1)} ك.و.س (فصل تلقائي)',
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: espresso),
+                ),
+              if (b.isPrepaid) const StatusBadge('Prepaid'),
+            ],
+          ),
+        ],
         Wrap(spacing: 4, children: [
           TextButton.icon(
             onPressed: () => showModalBottomSheet<void>(
@@ -161,15 +203,29 @@ class _MyReservationsScreenState extends State<MyReservationsScreen> {
               builder: (_) => SafeArea(child: Center(heightFactor: 1.1, child: BookingCode(reference: b.bookingReference))),
             ),
             icon: const Icon(Icons.qr_code_2),
-            label: const Text('Show QR'),
+            label: Text(tr(context, 'Show QR', 'عرض QR')),
           ),
+          if (b.stationLatitude != null && b.stationLongitude != null)
+            TextButton.icon(
+              onPressed: () => openInGoogleMaps(
+                context,
+                latitude: b.stationLatitude!,
+                longitude: b.stationLongitude!,
+                label: b.stationName,
+              ),
+              icon: const Icon(Icons.directions_outlined),
+              label: Text(tr(context, 'Google Maps', 'خرائط جوجل')),
+            ),
           if (upcoming) ...[
-            TextButton(onPressed: busy ? null : () => _modify(b), child: const Text('Modify')),
-            TextButton(onPressed: busy ? null : () => _cancel(b), child: const Text('Cancel')),
+            TextButton(onPressed: busy ? null : () => _modify(b), child: Text(tr(context, 'Modify', 'تعديل'))),
+            TextButton(onPressed: busy ? null : () => _cancel(b), child: Text(tr(context, 'Cancel', 'إلغاء'))),
           ],
         ]),
         if (checkIn || b.status == 'CheckedIn')
-          ChargeButton(checkIn ? 'Check In' : 'View Charging', () => widget.onCheckIn(checkIn ? b.bookingReference : '')),
+          ChargeButton(
+            checkIn ? tr(context, 'Check In', 'تسجيل الوصول') : tr(context, 'View Charging', 'عرض الشحن'),
+            () => widget.onCheckIn(checkIn ? b.bookingReference : ''),
+          ),
       ]),
     );
   }

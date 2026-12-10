@@ -19,15 +19,49 @@ class UserProfile {
 
 class Vehicle {
   final int vehicleId;
-  final String driverId, plateNumber, connectorType;
+  final String driverId, label, plateNumber, connectorType;
+  final String? make, model, color;
+  final int? year;
   final double batteryCapacity;
   final bool isDefault;
-  const Vehicle({required this.vehicleId, required this.driverId, required this.plateNumber, required this.connectorType, required this.batteryCapacity, required this.isDefault});
+  const Vehicle({
+    required this.vehicleId,
+    required this.driverId,
+    this.label = '',
+    required this.plateNumber,
+    this.make,
+    this.model,
+    this.year,
+    this.color,
+    required this.connectorType,
+    required this.batteryCapacity,
+    required this.isDefault,
+  });
+
+  String get displayName => label.trim().isNotEmpty ? label.trim() : plateNumber;
+
+  String? get specsSummary {
+    final parts = [
+      if (year != null) '$year',
+      if ((make ?? '').trim().isNotEmpty) make!.trim(),
+      if ((model ?? '').trim().isNotEmpty) model!.trim(),
+      if ((color ?? '').trim().isNotEmpty) color!.trim(),
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   factory Vehicle.fromJson(Map<String, dynamic> j) => Vehicle(
-    vehicleId: (j['vehicle_id'] as num).toInt(), driverId: j['driver_id'],
-    plateNumber: j['plate_number'], connectorType: j['connector_type'],
-    batteryCapacity: (j['battery_capacity'] as num).toDouble(), isDefault: j['is_default'] ?? false,
+    vehicleId: (j['vehicle_id'] as num).toInt(),
+    driverId: j['driver_id'],
+    label: (j['label'] as String?) ?? '',
+    plateNumber: j['plate_number'],
+    make: j['make'] as String?,
+    model: j['model'] as String?,
+    year: (j['year'] as num?)?.toInt(),
+    color: j['color'] as String?,
+    connectorType: j['connector_type'],
+    batteryCapacity: (j['battery_capacity'] as num).toDouble(),
+    isDefault: j['is_default'] ?? false,
   );
 }
 
@@ -85,20 +119,51 @@ class Reservation {
   final int reservationId, chargerId;
   final int? vehicleId;
   final String driverId, status, bookingReference;
-  final String? stationName, portId;
+  final String? stationName, portId, prepaidReference;
+  final double? stationLatitude, stationLongitude, targetKWh;
   final DateTime startTime, endTime, checkInDeadline;
-  final double quotedPricePerKWh;
-  const Reservation({required this.reservationId, required this.driverId, required this.chargerId, this.vehicleId, required this.startTime, required this.endTime, required this.checkInDeadline, required this.status, required this.quotedPricePerKWh, required this.bookingReference, this.stationName, this.portId});
+  final double quotedPricePerKWh, prepaidAmount;
+  final bool isPrepaid;
+  const Reservation({
+    required this.reservationId,
+    required this.driverId,
+    required this.chargerId,
+    this.vehicleId,
+    required this.startTime,
+    required this.endTime,
+    required this.checkInDeadline,
+    required this.status,
+    required this.quotedPricePerKWh,
+    required this.bookingReference,
+    this.stationName,
+    this.portId,
+    this.stationLatitude,
+    this.stationLongitude,
+    this.targetKWh,
+    this.isPrepaid = false,
+    this.prepaidAmount = 0,
+    this.prepaidReference,
+  });
 
   factory Reservation.fromJson(Map<String, dynamic> j) => Reservation(
-    reservationId: (j['reservation_id'] as num).toInt(), driverId: j['driver_id'] ?? '',
-    chargerId: (j['charger_id'] as num).toInt(), vehicleId: (j['vehicle_id'] as num?)?.toInt(),
-    startTime: DateTime.parse(j['start_time']), endTime: DateTime.parse(j['end_time']),
-    checkInDeadline: DateTime.parse(j['check_in_deadline']), status: j['status'] ?? 'Confirmed',
+    reservationId: (j['reservation_id'] as num).toInt(),
+    driverId: j['driver_id'] ?? '',
+    chargerId: (j['charger_id'] as num).toInt(),
+    vehicleId: (j['vehicle_id'] as num?)?.toInt(),
+    startTime: DateTime.parse(j['start_time']),
+    endTime: DateTime.parse(j['end_time']),
+    checkInDeadline: DateTime.parse(j['check_in_deadline']),
+    status: j['status'] ?? 'Confirmed',
     quotedPricePerKWh: (j['quoted_price_per_kwh'] as num).toDouble(),
     bookingReference: j['booking_reference'],
     stationName: j['station_name'] ?? j['chargers']?['stations']?['name'],
     portId: j['port_id'] ?? j['chargers']?['port_id'],
+    stationLatitude: ((j['station_latitude'] ?? j['chargers']?['stations']?['latitude']) as num?)?.toDouble(),
+    stationLongitude: ((j['station_longitude'] ?? j['chargers']?['stations']?['longitude']) as num?)?.toDouble(),
+    targetKWh: (j['target_kwh'] as num?)?.toDouble(),
+    isPrepaid: (j['is_prepaid'] as bool?) ?? false,
+    prepaidAmount: (j['prepaid_amount'] as num?)?.toDouble() ?? 0,
+    prepaidReference: j['prepaid_reference'] as String?,
   );
 }
 
@@ -109,8 +174,26 @@ class ChargingSession {
   final String? stationName, portId, paymentStatus;
   final DateTime startedAt;
   final DateTime? endedAt;
-  final double energyKWh, rateApplied, totalCost;
-  const ChargingSession({required this.sessionId, this.reservationId, required this.driverId, required this.chargerId, required this.startedAt, this.endedAt, required this.energyKWh, required this.rateApplied, required this.totalCost, this.stationName, this.portId, this.paymentStatus});
+  final double energyKWh, rateApplied, totalCost, prepaidAmount;
+  final double? targetKWh;
+  final bool isPrepaid;
+  const ChargingSession({
+    required this.sessionId,
+    this.reservationId,
+    required this.driverId,
+    required this.chargerId,
+    required this.startedAt,
+    this.endedAt,
+    required this.energyKWh,
+    required this.rateApplied,
+    required this.totalCost,
+    this.targetKWh,
+    this.isPrepaid = false,
+    this.prepaidAmount = 0,
+    this.stationName,
+    this.portId,
+    this.paymentStatus,
+  });
 
   bool get isActive => endedAt == null;
 
@@ -123,14 +206,20 @@ class ChargingSession {
   }
 
   factory ChargingSession.fromJson(Map<String, dynamic> j) => ChargingSession(
-    sessionId: (j['session_id'] as num).toInt(), reservationId: (j['reservation_id'] as num?)?.toInt(),
-    driverId: j['driver_id'] ?? '', chargerId: (j['charger_id'] as num).toInt(),
+    sessionId: (j['session_id'] as num).toInt(),
+    reservationId: (j['reservation_id'] as num?)?.toInt(),
+    driverId: j['driver_id'] ?? '',
+    chargerId: (j['charger_id'] as num).toInt(),
     startedAt: DateTime.parse(j['started_at']),
     endedAt: j['ended_at'] != null ? DateTime.parse(j['ended_at']) : null,
     energyKWh: (j['energy_delivered_kwh'] as num?)?.toDouble() ?? 0,
     rateApplied: (j['price_per_kwh_applied'] as num).toDouble(),
     totalCost: (j['total_cost'] as num?)?.toDouble() ?? 0,
-    stationName: j['chargers']?['stations']?['name'], portId: j['chargers']?['port_id'],
+    targetKWh: (j['target_kwh'] as num?)?.toDouble(),
+    isPrepaid: (j['is_prepaid'] as bool?) ?? false,
+    prepaidAmount: (j['prepaid_amount'] as num?)?.toDouble() ?? 0,
+    stationName: j['chargers']?['stations']?['name'],
+    portId: j['chargers']?['port_id'],
     paymentStatus: _parsePaymentStatus(j['payments']),
   );
 }

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
+import '../data/supabase_client.dart';
 import '../services/station_fault_service.dart';
 import 'ui_helpers.dart';
 
@@ -15,9 +17,34 @@ class _StationsScreenState extends State<StationsScreen> {
   final _search = TextEditingController(), _auditFilter = TextEditingController();
   late Future<List<Station>> _stations = _service.getStations();
   late Future<List<AuditLogEntry>> _audits = _service.getAuditHistory();
+  StreamSubscription<List<Map<String, dynamic>>>? _chargersSub;
+  bool _initialRealtimeReceived = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargersSub = supabase
+        .from('chargers')
+        .stream(primaryKey: ['charger_id'])
+        .listen(
+          (_) {
+            if (!_initialRealtimeReceived) {
+              _initialRealtimeReceived = true;
+              return;
+            }
+            if (mounted) {
+              setState(() {
+                _stations = _service.getStations();
+              });
+            }
+          },
+          onError: (_) {},
+        );
+  }
 
   @override
   void dispose() {
+    _chargersSub?.cancel();
     _search.dispose();
     _auditFilter.dispose();
     super.dispose();
