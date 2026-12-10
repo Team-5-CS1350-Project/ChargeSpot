@@ -15,6 +15,7 @@ class _UsersScreenState extends State<UsersScreen> {
   final _search = TextEditingController();
   String _status = 'All';
   late Future<List<UserRecord>> _drivers = _load();
+  late Future<List<UserStatusAuditEntry>> _audits = _service.getUserStatusAuditLogs();
 
   @override
   void dispose() {
@@ -27,7 +28,10 @@ class _UsersScreenState extends State<UsersScreen> {
     status: _status == 'All' ? null : _status,
   );
 
-  void _reload() => setState(() => _drivers = _load());
+  void _reload() => setState(() {
+    _drivers = _load();
+    _audits = _service.getUserStatusAuditLogs();
+  });
 
   Future<void> _suspend(UserRecord u) async {
     final ok = await confirmDialog(
@@ -42,11 +46,21 @@ class _UsersScreenState extends State<UsersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 2,
+    child: Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+        child: pageHeader(context, 'Driver Accounts', onRefresh: _reload),
+      ),
+      const TabBar(tabs: [Tab(text: 'Drivers'), Tab(text: 'Status Audit Log (Read-Only)')]),
+      Expanded(child: TabBarView(children: [_driversTab(), _auditTab()])),
+    ]),
+  );
+
+  Widget _driversTab() => Padding(
     padding: const EdgeInsets.all(20),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      pageHeader(context, 'Driver Accounts', onRefresh: _reload),
-      const SizedBox(height: 12),
       Wrap(spacing: 12, runSpacing: 12, children: [
         SizedBox(
           width: 320,
@@ -101,5 +115,30 @@ class _UsersScreenState extends State<UsersScreen> {
         ),
       ),
     ]),
+  );
+
+  Widget _auditTab() => Padding(
+    padding: const EdgeInsets.all(20),
+    child: LoadView(
+      future: _audits,
+      onRetry: _reload,
+      builder: (entries) {
+        if (entries.isEmpty) return const Center(child: Text('No account status changes recorded.'));
+        return SingleChildScrollView(
+          child: simpleTable(
+            const ['When', 'Driver', 'Old Status', 'New Status', 'Changed By'],
+            [
+              for (final e in entries) [
+                Text(formatDateTime(e.changedAt)),
+                Text(e.targetLabel ?? '-'),
+                StatusBadge(e.oldStatus ?? '-'),
+                StatusBadge(e.newStatus),
+                Text(e.adminLabel ?? 'System'),
+              ],
+            ],
+          ),
+        );
+      },
+    ),
   );
 }

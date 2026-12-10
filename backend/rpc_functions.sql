@@ -1,7 +1,7 @@
 -- =============================================================================
--- FILE: backend/rpc_functions.sql (Simplified — 6 Core Transactional RPCs)
+-- FILE: backend/rpc_functions.sql (7 Core Transactional RPCs)
 -- RUN ORDER: 2nd in Supabase SQL Editor (after schema.sql)
--- COVERS: RSV-1, RSV-5, RSV-6, CHG-1..6, IOT-1, IOT-3
+-- COVERS: RSV-1, RSV-5, RSV-6, CHG-1..8, IOT-1, IOT-3
 -- NOTE: Cancel (RSV-4) uses RLS .update(), and Dashboard/Reports (DSH-1..3,
 --       RPT-1..3) are computed cleanly in Dart (`analytics_report_service.dart`).
 -- =============================================================================
@@ -30,6 +30,11 @@ BEGIN
   IF NOT FOUND OR v_veh.connector_type <> v_ch.connector_type THEN
     RAISE EXCEPTION 'Vehicle not found or connector is incompatible.';
   END IF;
+
+  -- Expire any past-deadline no-show reservations on this charger before checking overlap [RSV-1, RSV-6]
+  UPDATE public.reservations
+  SET status = 'Expired', updated_at = now()
+  WHERE charger_id = p_charger_id AND status = 'Confirmed' AND now() > check_in_deadline;
 
   IF EXISTS (
     SELECT 1 FROM public.reservations
@@ -77,6 +82,12 @@ BEGIN
     SELECT 1 FROM public.vehicles WHERE vehicle_id = v_res.vehicle_id AND connector_type <> v_ch.connector_type
   ) THEN RAISE EXCEPTION 'Target charger connector is incompatible with your vehicle.'; END IF;
 
+  -- Expire any other past-deadline no-show reservations on target charger before checking overlap
+  UPDATE public.reservations
+  SET status = 'Expired', updated_at = now()
+  WHERE charger_id = p_new_charger_id AND reservation_id <> p_reservation_id
+    AND status = 'Confirmed' AND now() > check_in_deadline;
+
   IF EXISTS (
     SELECT 1 FROM public.reservations
     WHERE charger_id = p_new_charger_id AND reservation_id <> p_reservation_id
@@ -98,7 +109,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.rpc_check_in_reservation(p_booking_reference text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
-  v_res public.reservations%ROWTYPE; v_ch public.chargers%ROWTYPE; v_sess public.charging_sessions%ROWTYPE;
+  v_res public.reservations%ROWTYPE; v_ch record; v_sess public.charging_sessions%ROWTYPE;
 BEGIN
   IF NOT public.is_active_user() THEN RAISE EXCEPTION 'Active driver account required.'; END IF;
 
@@ -106,16 +117,17 @@ BEGIN
   IF NOT FOUND OR v_res.driver_id <> auth.uid() THEN RAISE EXCEPTION 'Reservation not found.'; END IF;
 
   IF v_res.status = 'Confirmed' AND now() > v_res.check_in_deadline THEN
-    UPDATE public.reservations SET status = 'Expired', updated_at = now() WHERE reservation_id = v_res.reservation_id;
     RAISE EXCEPTION 'Reservation expired after check-in grace period.';
   END IF;
   IF v_res.status <> 'Confirmed' OR now() < v_res.start_time - interval '10 minutes' THEN
     RAISE EXCEPTION 'Check-in not allowed right now (status: %).', v_res.status;
   END IF;
 
-  SELECT * INTO v_ch FROM public.chargers WHERE charger_id = v_res.charger_id FOR UPDATE;
-  IF v_ch.status IN ('OutOfService', 'Occupied') OR v_ch.is_flagged THEN
-    RAISE EXCEPTION 'Charger is not ready for check-in.';
+  SELECT c.*, s.status AS station_status INTO v_ch
+  FROM public.chargers c JOIN public.stations s ON s.station_id = c.station_id
+  WHERE c.charger_id = v_res.charger_id FOR UPDATE OF c;
+  IF NOT FOUND OR v_ch.station_status <> 'Active' OR v_ch.status IN ('OutOfService', 'Occupied') OR v_ch.is_flagged THEN
+    RAISE EXCEPTION 'Charger or station is not ready for check-in.';
   END IF;
 
   UPDATE public.reservations SET status = 'CheckedIn', updated_at = now() WHERE reservation_id = v_res.reservation_id;
@@ -138,13 +150,18 @@ CREATE OR REPLACE FUNCTION public.rpc_end_and_pay_session(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_s public.charging_sessions%ROWTYPE; v_p public.payments%ROWTYPE;
-  v_pm public.payment_methods%ROWTYPE; v_r public.receipts%ROWTYPE; v_cost numeric(10,2);
+  v_pm public.payment_methods%ROWTYPE; v_r public.receipts%ROWTYPE;
+  v_ch record; v_cost numeric(10,2);
 BEGIN
   SELECT * INTO v_s FROM public.charging_sessions WHERE session_id = p_session_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Session not found.'; END IF;
   IF auth.uid() IS NOT NULL AND v_s.driver_id <> auth.uid() AND NOT public.is_admin() THEN
     RAISE EXCEPTION 'Not authorized.';
   END IF;
+
+  SELECT c.port_id, s.name AS station_name INTO v_ch
+  FROM public.chargers c JOIN public.stations s ON s.station_id = c.station_id
+  WHERE c.charger_id = v_s.charger_id;
 
   -- End session & free charger if still running [CHG-3, CHG-4]
   IF v_s.ended_at IS NULL THEN
@@ -167,8 +184,13 @@ BEGIN
     RETURNING * INTO v_p;
   ELSIF v_p.status = 'Paid' THEN
     SELECT * INTO v_r FROM public.receipts WHERE payment_id = v_p.payment_id;
-    RETURN jsonb_build_object('already_paid', true, 'status', 'Paid', 'payment_reference', v_p.payment_reference,
-      'receipt_id', v_r.receipt_id, 'issued_at', v_r.issued_at, 'total_cost', v_p.amount, 'energy_kwh', v_s.energy_delivered_kwh);
+    RETURN jsonb_build_object(
+      'already_paid', true, 'status', 'Paid', 'payment_reference', v_p.payment_reference,
+      'receipt_id', v_r.receipt_id, 'issued_at', v_r.issued_at, 'total_cost', v_p.amount,
+      'energy_kwh', v_s.energy_delivered_kwh, 'rate_applied', v_s.price_per_kwh_applied,
+      'station_name', v_ch.station_name, 'port_id', v_ch.port_id,
+      'started_at', v_s.started_at, 'ended_at', v_s.ended_at
+    );
   END IF;
 
   SELECT * INTO v_pm FROM public.payment_methods
@@ -177,9 +199,16 @@ BEGIN
 
   IF NOT FOUND OR p_simulate_fail OR (v_pm.payment_token LIKE 'tok_fail%' AND v_p.status = 'Pending') THEN
     UPDATE public.payments SET status = 'Failed', payment_method_id = v_pm.payment_method_id,
-      failure_reason = 'Simulated payment failed. Retry with the same reference.'
+      failure_reason = CASE WHEN v_pm.payment_method_id IS NULL
+        THEN 'No saved payment method found. Add a card in Profile and retry.'
+        ELSE 'Simulated payment failed. Retry with the same reference.' END
     WHERE payment_id = v_p.payment_id RETURNING * INTO v_p;
-    RETURN jsonb_build_object('status', 'Failed', 'payment_reference', v_p.payment_reference, 'amount', v_p.amount, 'reason', v_p.failure_reason);
+    RETURN jsonb_build_object(
+      'status', 'Failed', 'payment_reference', v_p.payment_reference, 'amount', v_p.amount,
+      'energy_kwh', v_s.energy_delivered_kwh, 'rate_applied', v_s.price_per_kwh_applied,
+      'station_name', v_ch.station_name, 'port_id', v_ch.port_id,
+      'started_at', v_s.started_at, 'ended_at', v_s.ended_at, 'reason', v_p.failure_reason
+    );
   END IF;
 
   UPDATE public.payments SET status = 'Paid', payment_method_id = v_pm.payment_method_id, paid_at = now(), failure_reason = NULL
@@ -188,9 +217,13 @@ BEGIN
   INSERT INTO public.receipts (payment_id) VALUES (v_p.payment_id) ON CONFLICT (payment_id) DO NOTHING;
   SELECT * INTO v_r FROM public.receipts WHERE payment_id = v_p.payment_id;
 
-  RETURN jsonb_build_object('already_paid', false, 'status', 'Paid', 'payment_reference', v_p.payment_reference,
+  RETURN jsonb_build_object(
+    'already_paid', false, 'status', 'Paid', 'payment_reference', v_p.payment_reference,
     'receipt_id', v_r.receipt_id, 'issued_at', v_r.issued_at, 'total_cost', v_p.amount,
-    'energy_kwh', v_s.energy_delivered_kwh, 'rate_applied', v_s.price_per_kwh_applied);
+    'energy_kwh', v_s.energy_delivered_kwh, 'rate_applied', v_s.price_per_kwh_applied,
+    'station_name', v_ch.station_name, 'port_id', v_ch.port_id,
+    'started_at', v_s.started_at, 'ended_at', v_s.ended_at
+  );
 END;
 $$;
 
@@ -241,9 +274,53 @@ BEGIN
         total_cost = ROUND(GREATEST(energy_delivered_kwh, p_kwh) * price_per_kwh_applied, 2)
     WHERE session_id = v_sid;
   END IF;
-  IF v_sid IS NOT NULL AND p_vehicle_full THEN PERFORM public.rpc_end_and_pay_session(v_sid); END IF;
+  IF v_sid IS NOT NULL AND (p_vehicle_full OR v_eff = 'OutOfService') THEN
+    PERFORM public.rpc_end_and_pay_session(v_sid);
+  END IF;
 
+  SELECT status INTO v_eff FROM public.chargers WHERE charger_id = p_charger_id;
   RETURN jsonb_build_object('charger_id', p_charger_id, 'status', v_eff, 'session_id', v_sid);
+END;
+$$;
+
+-- 7. WALK-IN SESSION WITHOUT RESERVATION [CHG-8]
+CREATE OR REPLACE FUNCTION public.rpc_start_walk_in_session(p_charger_id bigint, p_vehicle_id bigint)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_ch record; v_veh record; v_sess public.charging_sessions%ROWTYPE;
+BEGIN
+  IF NOT public.is_active_user() THEN RAISE EXCEPTION 'Active driver account required.'; END IF;
+
+  SELECT c.*, s.status AS station_status, s.name AS station_name INTO v_ch
+  FROM public.chargers c JOIN public.stations s ON s.station_id = c.station_id
+  WHERE c.charger_id = p_charger_id FOR UPDATE OF c;
+
+  IF NOT FOUND OR v_ch.station_status <> 'Active' OR v_ch.status <> 'Available' OR v_ch.is_flagged THEN
+    RAISE EXCEPTION 'Only available chargers can start a walk-in session.';
+  END IF;
+
+  SELECT * INTO v_veh FROM public.vehicles WHERE vehicle_id = p_vehicle_id AND driver_id = auth.uid();
+  IF NOT FOUND OR v_veh.connector_type <> v_ch.connector_type THEN
+    RAISE EXCEPTION 'Vehicle not found or connector is incompatible.';
+  END IF;
+
+  -- Expire any past-deadline no-show reservations on this charger before checking upcoming bookings
+  UPDATE public.reservations
+  SET status = 'Expired', updated_at = now()
+  WHERE charger_id = p_charger_id AND status = 'Confirmed' AND now() > check_in_deadline;
+
+  IF EXISTS (
+    SELECT 1 FROM public.reservations
+    WHERE charger_id = p_charger_id AND status IN ('Confirmed', 'CheckedIn')
+      AND tstzrange(start_time, end_time, '[)') && tstzrange(now(), now() + interval '30 minutes', '[)')
+  ) THEN RAISE EXCEPTION 'Charger has an upcoming reservation within 30 minutes.'; END IF;
+
+  UPDATE public.chargers SET status = 'Occupied', updated_at = now() WHERE charger_id = p_charger_id;
+  INSERT INTO public.charging_sessions (reservation_id, driver_id, charger_id, price_per_kwh_applied)
+  VALUES (NULL, auth.uid(), p_charger_id, v_ch.price_per_kwh)
+  RETURNING * INTO v_sess;
+
+  RETURN to_jsonb(v_sess) || jsonb_build_object('station_name', v_ch.station_name, 'port_id', v_ch.port_id);
 END;
 $$;
 
@@ -254,6 +331,7 @@ GRANT EXECUTE ON FUNCTION public.rpc_check_in_reservation(text) TO authenticated
 GRANT EXECUTE ON FUNCTION public.rpc_end_and_pay_session(bigint, bigint, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_expire_no_shows() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_charger_event(text, bigint, public.charger_status, numeric, boolean, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_start_walk_in_session(bigint, bigint) TO authenticated;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN

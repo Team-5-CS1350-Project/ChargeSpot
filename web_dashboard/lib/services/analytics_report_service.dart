@@ -18,19 +18,27 @@ class AnalyticsReportService {
 
   Future<DashboardSummary> getDashboardSummary() async {
     final todayUtc = _day(DateTime.now()).toUtc().toIso8601String();
-    final (stations, sessions, payments, flagged, drivers) = await (
+    final (stations, sessions, payments, chargers, drivers) = await (
       supabase.from('stations').select('station_id').eq('status', 'Active'),
       supabase.from('charging_sessions').select('session_id').gte('started_at', todayUtc),
       supabase.from('payments').select('amount').eq('status', 'Paid').gte('paid_at', todayUtc),
-      supabase.from('chargers').select('charger_id').or('is_flagged.eq.true,status.eq.OutOfService'),
+      supabase.from('chargers').select(),
       supabase.from('users').select('id').eq('role', 'Driver'),
     ).wait;
+
+    final flaggedCount = chargers
+        .map(Charger.fromJson)
+        .where((c) =>
+            c.isFlagged ||
+            c.status == 'OutOfService' ||
+            c.isStale(AppConfig.staleHeartbeatThreshold))
+        .length;
 
     return DashboardSummary(
       activeStations: stations.length,
       sessionsToday: sessions.length,
       revenueToday: payments.fold(0.0, (s, r) => s + ((r['amount'] as num?)?.toDouble() ?? 0)),
-      flaggedChargers: flagged.length,
+      flaggedChargers: flaggedCount,
       totalDrivers: drivers.length,
     );
   }
@@ -50,10 +58,14 @@ class AnalyticsReportService {
     ).wait;
 
     final mins = <int, double>{}, counts = <int, int>{};
+    final effectiveTo = to.isBefore(now) ? to : now;
     for (final s in sessions) {
       final cid = (s['charger_id'] as num).toInt();
-      final st = DateTime.parse(s['started_at']).toLocal();
-      final en = s['ended_at'] != null ? DateTime.parse(s['ended_at']).toLocal() : now;
+      final rawStart = DateTime.parse(s['started_at']).toLocal();
+      final rawEnd = s['ended_at'] != null ? DateTime.parse(s['ended_at']).toLocal() : effectiveTo;
+      final st = rawStart.isBefore(from) ? from : rawStart;
+      final en = rawEnd.isAfter(to) ? to : rawEnd;
+      if (en.isBefore(st)) continue;
       mins[cid] = (mins[cid] ?? 0) + en.difference(st).inMinutes.clamp(1, windowMins);
       counts[cid] = (counts[cid] ?? 0) + 1;
     }
@@ -195,5 +207,23 @@ class AnalyticsReportService {
       });
     }
     return report;
+  }
+
+  /// Formats a usage report into CSV matching the on-screen report [RPT-4].
+  String reportToCsv(UsageReport r) {
+    final buf = StringBuffer(
+      'Date,Sessions,Energy_kWh,Revenue_SAR,Bookings,Cancellations\n',
+    );
+    for (final row in r.dailyBreakdown) {
+      buf.writeln(
+        '${_isoDate(row.day)},${row.sessions},${row.energyKWh.toStringAsFixed(2)},'
+        '${row.revenue.toStringAsFixed(2)},${row.reservations},${row.cancellations}',
+      );
+    }
+    buf.writeln(
+      'TOTAL,${r.totalSessions},${r.totalEnergyKWh.toStringAsFixed(2)},'
+      '${r.totalRevenue.toStringAsFixed(2)},${r.reservationCount},${r.cancellationCount}',
+    );
+    return buf.toString();
   }
 }

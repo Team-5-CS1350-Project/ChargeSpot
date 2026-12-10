@@ -3,8 +3,9 @@ import '../services/admin_auth_service.dart';
 import 'ui_helpers.dart';
 
 class AdminLoginScreen extends StatefulWidget {
-  const AdminLoginScreen({super.key, this.onSignedIn});
+  const AdminLoginScreen({super.key, this.onSignedIn, this.recovering = false});
   final VoidCallback? onSignedIn;
+  final bool recovering;
 
   @override
   State<AdminLoginScreen> createState() => _AdminLoginScreenState();
@@ -28,7 +29,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     if (!_form.currentState!.validate() || _busy) return;
     setState(() { _busy = true; _error = null; });
     try {
-      await _service.signIn(_email.text, _password.text);
+      if (widget.recovering) {
+        await _service.updatePassword(_password.text);
+        if (mounted) notifyUser(context, 'Password updated.');
+      } else {
+        await _service.signIn(_email.text, _password.text);
+      }
       widget.onSignedIn?.call();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
@@ -74,39 +80,49 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 children: [
                   const Icon(Icons.electric_bolt_rounded, size: 46, color: kOrange),
                   Text('ChargeSpot Admin', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900, color: kEspresso)),
-                  const Text('SystemAdmin sign-in required', textAlign: TextAlign.center),
+                  Text(widget.recovering ? 'Set New Password' : 'SystemAdmin sign-in required', textAlign: TextAlign.center),
                   const SizedBox(height: 18),
-                  TextFormField(
-                    controller: _email,
-                    enabled: !_busy,
-                    decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
-                    validator: (v) => (v ?? '').contains('@') ? null : 'Enter a valid email',
-                  ),
-                  const SizedBox(height: 12),
+                  if (!widget.recovering) ...[
+                    TextFormField(
+                      controller: _email,
+                      enabled: !_busy,
+                      decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
+                      validator: (v) => (v ?? '').contains('@') ? null : 'Enter a valid email',
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   TextFormField(
                     controller: _password,
                     enabled: !_busy,
                     obscureText: _obscure,
                     onFieldSubmitted: (_) => _signIn(),
                     decoration: InputDecoration(
-                      labelText: 'Password',
+                      labelText: widget.recovering ? 'New Password' : 'Password',
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         onPressed: () => setState(() => _obscure = !_obscure),
                         icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                       ),
                     ),
-                    validator: (v) => validateRequired(v, 'Enter password'),
+                    validator: (v) {
+                      final req = validateRequired(v, 'Enter password');
+                      if (req != null) return req;
+                      return (widget.recovering && (v?.length ?? 0) < 6) ? 'Use at least 6 characters' : null;
+                    },
                   ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(onPressed: _busy ? null : _forgotPassword, child: const Text('Forgot Password?')),
-                  ),
+                  if (!widget.recovering)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(onPressed: _busy ? null : _forgotPassword, child: const Text('Forgot Password?')),
+                    ),
                   if (_error != null) Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(_error!, style: TextStyle(color: Colors.red.shade700, fontSize: 13)),
                   ),
-                  FilledButton(onPressed: _busy ? null : _signIn, child: Text(_busy ? 'Signing in...' : 'Sign In')),
+                  FilledButton(
+                    onPressed: _busy ? null : _signIn,
+                    child: Text(_busy ? 'Please wait...' : (widget.recovering ? 'Update Password' : 'Sign In')),
+                  ),
                 ],
               ),
             ),

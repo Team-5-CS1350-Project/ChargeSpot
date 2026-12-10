@@ -32,6 +32,11 @@ class Charger {
   final DateTime? lastHeartbeatAt;
   const Charger({required this.chargerId, required this.stationId, this.stationName, required this.portId, required this.connectorType, required this.currentType, required this.pricePerKWh, required this.status, required this.isFlagged, this.flagNotes, this.lastHeartbeatAt});
 
+  bool isStale(Duration threshold) =>
+      status == 'Occupied' &&
+      lastHeartbeatAt != null &&
+      DateTime.now().difference(lastHeartbeatAt!) > threshold;
+
   factory Charger.fromJson(Map<String, dynamic> j) => Charger(
     chargerId: (j['charger_id'] as num).toInt(), stationId: (j['station_id'] as num).toInt(),
     stationName: j['stations']?['name'], portId: j['port_id'],
@@ -63,15 +68,34 @@ class AuditLogEntry {
   final int changeId;
   final String entityType, changeType;
   final int? targetId;
-  final String? adminId, oldValue, newValue;
+  final String? adminId, adminLabel, oldValue, newValue;
   final DateTime changedAt;
-  const AuditLogEntry({required this.changeId, required this.entityType, this.targetId, this.adminId, required this.changedAt, required this.changeType, this.oldValue, this.newValue});
+  const AuditLogEntry({required this.changeId, required this.entityType, this.targetId, this.adminId, this.adminLabel, required this.changedAt, required this.changeType, this.oldValue, this.newValue});
 
-  factory AuditLogEntry.fromJson(Map<String, dynamic> j, String entityType) => AuditLogEntry(
+  factory AuditLogEntry.fromJson(Map<String, dynamic> j, String entityType, {Map<String, String> names = const {}}) => AuditLogEntry(
     changeId: (j['change_id'] as num).toInt(), entityType: entityType,
     targetId: ((j['station_id'] ?? j['charger_id']) as num?)?.toInt(),
-    adminId: j['admin_id'], changedAt: DateTime.parse(j['changed_at']),
+    adminId: j['admin_id'],
+    adminLabel: names[j['admin_id']] ?? j['admin_id'],
+    changedAt: DateTime.parse(j['changed_at']),
     changeType: j['change_type'], oldValue: j['old_value'], newValue: j['new_value'],
+  );
+}
+
+class UserStatusAuditEntry {
+  final int auditId;
+  final String? targetLabel, adminLabel, oldStatus;
+  final String newStatus;
+  final DateTime changedAt;
+  const UserStatusAuditEntry({required this.auditId, this.targetLabel, this.adminLabel, this.oldStatus, required this.newStatus, required this.changedAt});
+
+  factory UserStatusAuditEntry.fromJson(Map<String, dynamic> j, {Map<String, String> names = const {}}) => UserStatusAuditEntry(
+    auditId: (j['audit_id'] as num).toInt(),
+    targetLabel: names[j['target_id']] ?? j['target_id'],
+    adminLabel: names[j['admin_id']] ?? j['admin_id'],
+    oldStatus: j['old_status'],
+    newStatus: j['new_status'],
+    changedAt: DateTime.parse(j['changed_at']),
   );
 }
 

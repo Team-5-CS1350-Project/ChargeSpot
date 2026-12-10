@@ -48,81 +48,53 @@ BEGIN
   -- ---------------------------------------------------------------------------
   -- 1. SEED DEMO AUTH ACCOUNTS (Idempotent — safe to re-run)
   -- ---------------------------------------------------------------------------
-  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = v_admin_id) THEN
-    INSERT INTO auth.users (
-      id, instance_id, aud, role, email, encrypted_password,
-      email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-    ) VALUES (
-      v_admin_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-      'admin@chargespot.sa', crypt('Admin123!', gen_salt('bf')),
-      now(), '{"provider":"email","providers":["email"]}',
-      '{"full_name":"Mustafa AL-ashraf (Admin)","phone":"+966500000001"}', now(), now()
-    );
-    INSERT INTO auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) VALUES (
-      gen_random_uuid(), v_admin_id,
-      jsonb_build_object('sub', v_admin_id::text, 'email', 'admin@chargespot.sa'),
-      'email', v_admin_id::text, now(), now(), now()
-    );
-  END IF;
+  DECLARE
+    v_u record;
+  BEGIN
+    FOR v_u IN
+      SELECT * FROM (VALUES
+        (v_admin_id,     'admin@chargespot.sa',     'Admin123!',  'Mustafa AL-ashraf (Admin)', '+966500000001'),
+        (v_driver1_id,   'driver1@chargespot.sa',   'Driver123!', 'Riyad AL-zahrani',          '+966500000002'),
+        (v_driver2_id,   'driver2@chargespot.sa',   'Driver123!', 'Sultan AL-qumaya',          '+966500000003'),
+        (v_suspended_id, 'suspended@chargespot.sa', 'Driver123!', 'Suspended Test Driver',     '+966500000004')
+      ) AS t(uid, email, pwd, full_name, phone)
+    LOOP
+      IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = v_u.uid) THEN
+        INSERT INTO auth.users (
+          id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+          raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+          confirmation_token, recovery_token, email_change, email_change_token_new,
+          email_change_token_current, phone_change, phone_change_token, reauthentication_token
+        ) VALUES (
+          v_u.uid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+          v_u.email, crypt(v_u.pwd, gen_salt('bf')), now(),
+          '{"provider":"email","providers":["email"]}',
+          jsonb_build_object('full_name', v_u.full_name, 'phone', v_u.phone), now(), now(),
+          '', '', '', '', '', '', '', ''
+        );
+        INSERT INTO auth.identities (
+          id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
+        ) VALUES (
+          gen_random_uuid(), v_u.uid,
+          jsonb_build_object('sub', v_u.uid::text, 'email', v_u.email),
+          'email', v_u.uid::text, now(), now(), now()
+        );
+      END IF;
+    END LOOP;
+  END;
 
-  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = v_driver1_id) THEN
-    INSERT INTO auth.users (
-      id, instance_id, aud, role, email, encrypted_password,
-      email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-    ) VALUES (
-      v_driver1_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-      'driver1@chargespot.sa', crypt('Driver123!', gen_salt('bf')),
-      now(), '{"provider":"email","providers":["email"]}',
-      '{"full_name":"Riyad AL-zahrani","phone":"+966500000002"}', now(), now()
-    );
-    INSERT INTO auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) VALUES (
-      gen_random_uuid(), v_driver1_id,
-      jsonb_build_object('sub', v_driver1_id::text, 'email', 'driver1@chargespot.sa'),
-      'email', v_driver1_id::text, now(), now(), now()
-    );
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = v_driver2_id) THEN
-    INSERT INTO auth.users (
-      id, instance_id, aud, role, email, encrypted_password,
-      email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-    ) VALUES (
-      v_driver2_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-      'driver2@chargespot.sa', crypt('Driver123!', gen_salt('bf')),
-      now(), '{"provider":"email","providers":["email"]}',
-      '{"full_name":"Sultan AL-qumaya","phone":"+966500000003"}', now(), now()
-    );
-    INSERT INTO auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) VALUES (
-      gen_random_uuid(), v_driver2_id,
-      jsonb_build_object('sub', v_driver2_id::text, 'email', 'driver2@chargespot.sa'),
-      'email', v_driver2_id::text, now(), now(), now()
-    );
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = v_suspended_id) THEN
-    INSERT INTO auth.users (
-      id, instance_id, aud, role, email, encrypted_password,
-      email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-    ) VALUES (
-      v_suspended_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-      'suspended@chargespot.sa', crypt('Driver123!', gen_salt('bf')),
-      now(), '{"provider":"email","providers":["email"]}',
-      '{"full_name":"Suspended Test Driver","phone":"+966500000004"}', now(), now()
-    );
-    INSERT INTO auth.identities (
-      id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-    ) VALUES (
-      gen_random_uuid(), v_suspended_id,
-      jsonb_build_object('sub', v_suspended_id::text, 'email', 'suspended@chargespot.sa'),
-      'email', v_suspended_id::text, now(), now(), now()
-    );
-  END IF;
+  -- Repair any previously seeded demo accounts where GoTrue token strings were NULL
+  UPDATE auth.users
+  SET
+    confirmation_token         = COALESCE(confirmation_token, ''),
+    recovery_token             = COALESCE(recovery_token, ''),
+    email_change               = COALESCE(email_change, ''),
+    email_change_token_new     = COALESCE(email_change_token_new, ''),
+    email_change_token_current = COALESCE(email_change_token_current, ''),
+    phone_change               = COALESCE(phone_change, ''),
+    phone_change_token         = COALESCE(phone_change_token, ''),
+    reauthentication_token     = COALESCE(reauthentication_token, '')
+  WHERE email LIKE '%@chargespot.sa';
 
   -- Ensure roles & statuses in public.users match demo expectations
   UPDATE public.users SET role = 'SystemAdmin', account_status = 'Active' WHERE id = v_admin_id;

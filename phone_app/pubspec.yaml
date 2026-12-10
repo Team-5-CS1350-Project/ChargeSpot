@@ -1,5 +1,5 @@
 name: phone_app
-description: "A new Flutter project."
+description: "ChargeSpot Driver Mobile App (CS 1350 Group 5)"
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.1.0
   qr_flutter: ^4.1.0
   flutter_map: ^8.2.2
   latlong2: ^0.9.1

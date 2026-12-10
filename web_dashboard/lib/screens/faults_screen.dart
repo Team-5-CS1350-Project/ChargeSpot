@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
+import '../data/supabase_client.dart';
 import '../services/station_fault_service.dart';
 import 'ui_helpers.dart';
 
@@ -92,15 +93,37 @@ class _FaultsScreenState extends State<FaultsScreen> {
                       itemCount: list.length,
                       itemBuilder: (_, i) {
                         final c = list[i];
+                        final stale = c.isStale(AppConfig.staleHeartbeatThreshold);
                         return Card(
                           margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
-                            leading: const Icon(Icons.warning_amber_rounded, color: Colors.red),
+                            leading: Icon(
+                              stale ? Icons.signal_wifi_off : Icons.warning_amber_rounded,
+                              color: Colors.red,
+                            ),
                             title: Text('${names[c.stationId] ?? 'Station #${c.stationId}'} · Port ${c.portId}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: Text('Notes: ${c.flagNotes ?? 'None'}\nLast Heartbeat: ${c.lastHeartbeatAt != null ? formatDateTime(c.lastHeartbeatAt!) : 'Unknown'}'),
+                            subtitle: Text(
+                              'Notes: ${c.flagNotes ?? (stale ? 'No heartbeat signal for >${AppConfig.staleHeartbeatThreshold.inMinutes} min' : 'None')}\n'
+                              'Last Heartbeat: ${c.lastHeartbeatAt != null ? formatDateTime(c.lastHeartbeatAt!) : 'Unknown'}',
+                            ),
                             trailing: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                              if (stale) const StatusBadge('Stale Signal'),
                               StatusBadge(c.status),
                               OutlinedButton(onPressed: () => _editFault(c), child: const Text('Notes / Status')),
+                              if (stale && !c.isFlagged)
+                                FilledButton.tonal(
+                                  onPressed: () => runAction(
+                                    context,
+                                    () => _service.updateFaultStatus(
+                                      c.chargerId,
+                                      status: 'OutOfService',
+                                      isFlagged: true,
+                                      notes: 'Flagged: charger stopped sending heartbeat signals.',
+                                    ),
+                                    ok: 'Charger ${c.portId} flagged Out of Service.',
+                                  ),
+                                  child: const Text('Flag Out of Service'),
+                                ),
                               FilledButton(
                                 onPressed: () => runAction(context, () => _service.returnToService(c.chargerId), ok: 'Charger ${c.portId} returned to service.'),
                                 child: const Text('Return to Service'),

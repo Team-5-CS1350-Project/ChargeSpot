@@ -22,6 +22,7 @@ backup*/
 Thumbs.db
 .idea/
 .vscode/
+.agents/
 
 # Python (in case the IoT simulator is written in Python)
 __pycache__/

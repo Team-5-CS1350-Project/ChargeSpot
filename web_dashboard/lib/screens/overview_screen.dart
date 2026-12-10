@@ -33,7 +33,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
       '30d' => _end.subtract(const Duration(days: 29)),
       _ => _end.subtract(const Duration(days: 6)),
     };
-    if (reload) setState(() => _data = _load());
+    if (reload) setState(() { _data = _load(); });
   }
 
   Future<void> _pickRange() async {
@@ -61,13 +61,13 @@ class _OverviewScreenState extends State<OverviewScreen> {
   @override
   Widget build(BuildContext context) => LoadView(
     future: _data,
-    onRetry: () => setState(() => _data = _load()),
+    onRetry: () => setState(() { _data = _load(); }),
     builder: (tuple) {
       final (s, util, trends) = tuple;
       return ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          pageHeader(context, 'Dashboard Overview', onRefresh: () => setState(() => _data = _load())),
+          pageHeader(context, 'Dashboard Overview', onRefresh: () => setState(() { _data = _load(); })),
           const SizedBox(height: 12),
           if (s.flaggedChargers > 0) ...[
             MaterialBanner(
@@ -91,13 +91,14 @@ class _OverviewScreenState extends State<OverviewScreen> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SegmentedButton<String>(
+                emptySelectionAllowed: true,
                 segments: const [
                   ButtonSegment(value: 'today', label: Text('Today')),
                   ButtonSegment(value: '7d', label: Text('7 Days')),
                   ButtonSegment(value: '30d', label: Text('30 Days')),
                 ],
-                selected: {_period == 'custom' ? '7d' : _period},
-                onSelectionChanged: (v) => _applyPeriod(v.first),
+                selected: _period == 'custom' ? const <String>{} : {_period},
+                onSelectionChanged: (v) { if (v.isNotEmpty) _applyPeriod(v.first); },
               ),
               OutlinedButton.icon(
                 onPressed: _pickRange,
@@ -134,6 +135,8 @@ class _OverviewScreenState extends State<OverviewScreen> {
           const SizedBox(height: 16),
           Text('Reservation & Cancellation Trends', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
+          _TrendsChart(trends: trends),
+          const SizedBox(height: 12),
           simpleTable(
             const ['Date', 'Bookings', 'Cancelled', 'No-Shows'],
             [for (final t in trends) [Text(formatDate(t.day)), Text('${t.bookings}'), Text('${t.cancellations}'), Text('${t.noShows}')]],
@@ -143,4 +146,65 @@ class _OverviewScreenState extends State<OverviewScreen> {
       );
     },
   );
+}
+
+class _TrendsChart extends StatelessWidget {
+  const _TrendsChart({required this.trends});
+  final List<DailyTrendPoint> trends;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxVal = trends.fold<int>(1, (m, t) => [m, t.bookings, t.cancellations, t.noShows].reduce((a, b) => a > b ? a : b));
+    Widget legend(Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 10, height: 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+      const SizedBox(width: 4),
+      Text(label, style: const TextStyle(fontSize: 12)),
+    ]);
+    Widget bar(int v, Color c, String tip) => Tooltip(
+      message: tip,
+      child: Container(
+        width: 10,
+        height: (v / maxVal * 96).clamp(v > 0 ? 4.0 : 2.0, 96.0),
+        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
+      ),
+    );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: 14, children: [
+            legend(kOrange, 'Bookings'),
+            legend(Colors.red.shade600, 'Cancelled'),
+            legend(Colors.amber.shade700, 'No-Shows'),
+          ]),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final t in trends) Padding(
+                  padding: const EdgeInsets.only(right: 14),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(
+                      height: 100,
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        bar(t.bookings, kOrange, 'Bookings: ${t.bookings}'),
+                        const SizedBox(width: 2),
+                        bar(t.cancellations, Colors.red.shade600, 'Cancelled: ${t.cancellations}'),
+                        const SizedBox(width: 2),
+                        bar(t.noShows, Colors.amber.shade700, 'No-Shows: ${t.noShows}'),
+                      ]),
+                    ),
+                    const SizedBox(height: 6),
+                    Text('${t.day.month}/${t.day.day}', style: const TextStyle(fontSize: 11)),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }

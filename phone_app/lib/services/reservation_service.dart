@@ -57,9 +57,18 @@ class ReservationService {
     }
   }
 
+  Future<void> expireNoShows() async {
+    try {
+      await supabase.rpc('rpc_expire_no_shows');
+    } catch (_) {
+      // Best-effort sweep; pg_cron also runs periodically on the backend.
+    }
+  }
+
   Future<List<Reservation>> getUpcomingReservations() async {
     final uid = supabase.auth.currentUser?.id;
     if (uid == null) return const [];
+    await expireNoShows();
     final rows = await supabase
         .from('reservations')
         .select('*, chargers(port_id, stations(name))')

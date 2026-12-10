@@ -1,5 +1,5 @@
 name: web_dashboard
-description: "A new Flutter project."
+description: "ChargeSpot Admin Web Dashboard (CS 1350 Group 5)"
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   material_ui: ^1.1.0
   supabase_flutter: ^2.8.0
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

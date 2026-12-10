@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../data/models.dart';
 import '../services/auth_profile_service.dart';
 import '../services/charging_billing_service.dart';
@@ -14,119 +14,80 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   final auth = AuthProfileService();
   final charging = ChargingBillingService();
-  late Future<(List<ChargingSession>, List<Reservation>)> data = load();
+  late Future<(List<ChargingSession>, List<Reservation>)> data = _load();
 
-  Future<(List<ChargingSession>, List<Reservation>)> load() =>
+  Future<(List<ChargingSession>, List<Reservation>)> _load() =>
       (auth.getChargingHistory(), auth.getReservationHistory()).wait;
 
-  void refresh() => setState(() => data = load());
-
-  Future<void> showReceipt(ChargingSession session) async {
-    final future = charging.getReceiptForSession(session.sessionId);
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => _HistoryReceipt(
-        initial: future,
-        session: session,
-        retry: () => charging.getReceiptForSession(session.sessionId),
-      ),
-    );
-  }
+  Future<void> _showReceipt(ChargingSession s) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (_) => _HistoryReceipt(initial: charging.getReceiptForSession(s.sessionId), session: s, retry: () => charging.getReceiptForSession(s.sessionId)),
+  );
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
     child: Scaffold(
       appBar: AppBar(
-        title: const Text('History'),
-        bottom: const TabBar(
-          tabs: [
-            Tab(text: 'Charging'),
-            Tab(text: 'Bookings'),
-          ],
-        ),
+        title: Text(tr(context, 'History', 'السجل')),
+        bottom: TabBar(tabs: [Tab(text: tr(context, 'Charging', 'الشحن')), Tab(text: tr(context, 'Bookings', 'الحجوزات'))]),
       ),
       body: LoadView(
         future: data,
-        onRetry: refresh,
+        onRetry: () => setState(() { data = _load(); }),
         builder: (items) {
           final (sessions, bookings) = items;
-          return TabBarView(
-            children: [
-              rows(
-                sessions
-                    .where((session) => !session.isActive)
-                    .map(
-                      (session) => Surface(
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.bolt, color: orange),
-                          title: Text(
-                            session.stationName ?? 'Charging Station',
-                          ),
-                          subtitle: Text(
-                            '${localDate(context, session.startedAt)} · ${session.energyKWh.toStringAsFixed(1)} kWh',
-                          ),
-                          trailing: Text(money(session.totalCost)),
-                          onTap: () => showReceipt(session),
-                        ),
-                      ),
-                    )
-                    .toList(),
-                'No completed charging sessions.',
-              ),
-              rows(
-                bookings
-                    .where(
-                      (booking) =>
-                          booking.status != 'Confirmed' &&
-                          booking.status != 'CheckedIn',
-                    )
-                    .map(
-                      (booking) => Surface(
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(
-                            Icons.event_available,
-                            color: orange,
-                          ),
-                          title: Text(
-                            booking.stationName ?? 'Charging Station',
-                          ),
-                          subtitle: Text(
-                            '${localDate(context, booking.startTime)} · ${booking.bookingReference}',
-                          ),
-                          trailing: StatusBadge(booking.status),
-                        ),
-                      ),
-                    )
-                    .toList(),
-                'No past reservations.',
-              ),
-            ],
-          );
+          return TabBarView(children: [
+            _list([
+              for (final s in sessions.where((s) => !s.isActive))
+                Surface(
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.bolt, color: orange),
+                    title: Text(s.stationName ?? 'Charging Station'),
+                    subtitle: Text('${localDate(context, s.startedAt)} · ${s.energyKWh.toStringAsFixed(1)} kWh'),
+                    trailing: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(money(s.totalCost), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        if (s.paymentStatus != null) ...[
+                          const SizedBox(height: 2),
+                          StatusBadge(s.paymentStatus!),
+                        ],
+                      ],
+                    ),
+                    onTap: () => _showReceipt(s),
+                  ),
+                ),
+            ], tr(context, 'No completed charging sessions.', 'لا توجد جلسات شحن مكتملة.')),
+            _list([
+              for (final b in bookings.where((b) => b.status != 'Confirmed' && b.status != 'CheckedIn'))
+                Surface(
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.event_available, color: orange),
+                    title: Text(b.stationName ?? 'Charging Station'),
+                    subtitle: Text('${localDate(context, b.startTime)} · ${b.bookingReference}'),
+                    trailing: StatusBadge(b.status),
+                  ),
+                ),
+            ], tr(context, 'No past reservations.', 'لا توجد حجوزات سابقة.')),
+          ]);
         },
       ),
     ),
   );
 
-  Widget rows(List<Widget> items, String empty) => items.isEmpty
+  Widget _list(List<Widget> items, String empty) => items.isEmpty
       ? Center(child: Text(empty))
-      : ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (_, index) => items[index],
-        );
+      : ListView.separated(padding: const EdgeInsets.all(16), itemCount: items.length, separatorBuilder: (_, _) => const SizedBox(height: 10), itemBuilder: (_, i) => items[i]);
 }
 
 class _HistoryReceipt extends StatefulWidget {
-  const _HistoryReceipt({
-    required this.initial,
-    required this.session,
-    required this.retry,
-  });
+  const _HistoryReceipt({required this.initial, required this.session, required this.retry});
   final Future<PaymentReceipt?> initial;
   final ChargingSession session;
   final Future<PaymentReceipt?> Function() retry;
@@ -136,22 +97,37 @@ class _HistoryReceipt extends StatefulWidget {
 
 class _HistoryReceiptState extends State<_HistoryReceipt> {
   late Future<PaymentReceipt?> data = widget.initial;
+  bool retrying = false;
+
+  Future<void> _retryPayment() async {
+    setState(() => retrying = true);
+    try {
+      await ChargingBillingService().endAndPaySession(widget.session.sessionId);
+      if (mounted) setState(() { data = widget.retry(); });
+    } catch (e) {
+      if (mounted) notifyUser(context, e);
+    } finally {
+      if (mounted) setState(() => retrying = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: LoadView(
         future: data,
-        onRetry: () => setState(() => data = widget.retry()),
-        builder: (receipt) => receipt == null
+        onRetry: () => setState(() { data = widget.retry(); }),
+        builder: (r) => r == null
             ? const Text('A receipt is not available for this session.')
             : SingleChildScrollView(
-                child: ReceiptDetails(
-                  receipt: receipt,
-                  duration: widget.session.endedAt?.difference(
-                    widget.session.startedAt,
-                  ),
-                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  ReceiptDetails(receipt: r, stationFallback: widget.session.stationName, duration: widget.session.endedAt?.difference(widget.session.startedAt)),
+                  if (r.status == 'Failed') ...[
+                    const SizedBox(height: 12),
+                    ChargeButton(retrying ? 'Retrying…' : 'Retry Payment', retrying ? null : _retryPayment),
+                  ],
+                ]),
               ),
       ),
     ),

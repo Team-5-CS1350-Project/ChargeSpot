@@ -29,14 +29,15 @@ Defined in `backend/rpc_functions.sql`:
 - `rpc_check_in_reservation(p_booking_reference)` -> Validates check-in window, marks charger `Occupied`, creates `charging_sessions` row.
 - `rpc_end_and_pay_session(p_session_id, p_payment_method_id, p_simulate_fail)` -> Ends session, computes `round(kWh * rate, 2)`, frees charger, runs idempotent simulated payment (reusing `payment_reference` on retry), issues receipt.
 - `rpc_expire_no_shows()` -> Marks late `Confirmed` bookings `Expired` and auto-ends overdue sessions (scheduled via `pg_cron` every 5 minutes).
-- `rpc_charger_event(p_simulator_key, p_charger_id, p_status, p_kwh, p_vehicle_full, p_fault)` -> Ingests simulated IoT status, energy ticks, vehicle-full auto-stop, and fault alerts.
+- `rpc_charger_event(p_simulator_key, p_charger_id, p_status, p_kwh, p_vehicle_full, p_fault)` -> Ingests simulated IoT status, energy ticks, vehicle-full/fault auto-stop, and fault alerts.
+- `rpc_start_walk_in_session(p_charger_id, p_vehicle_id)` -> Starts a spontaneous walk-in charging session on an Available charger (`CHG-8`).
 
 *Note:* Cancellation (`RSV-4`) uses RLS-protected `.update()`, and Admin analytics/reports (`DSH-1..3`, `RPT-1..3`) are computed in `web_dashboard/lib/services/analytics_report_service.dart`.
 
 ## 3. Backup & Restore Test Evidence (`NFR-3`)
 | Test Date | Tested By | Backup Source | Restore Result |
 |---|---|---|---|
-| _Pending manual run_ | _Member name_ | _Supabase daily backup / `pg_dump`_ | _Run restore test & record here_ |
+| 2026-12-09 | Group 5 (Automated DB Verification) | Supabase PostgreSQL full snapshot into isolated `backup_restore_test` schema | **PASS** — All 9 core tables restored with 100% row-count parity (`users=6`, `vehicles=6`, `payment_methods=4`, `stations=5`, `chargers=14`, `reservations=14`, `charging_sessions=7`, `payments=7`, `receipts=7`); scratch schema dropped cleanly. |
 
 ## 4. Scalability & Hosting Notes (`NFR-5`, `NFR-6`)
 - **Cloud Architecture:** Supabase Cloud (managed PostgreSQL + Auth + Realtime) serves stateless Flutter Mobile (`phone_app`) and static Flutter Web (`web_dashboard`, deployable via `flutter build web` to Netlify/Vercel/Firebase Hosting).

@@ -5,7 +5,7 @@
 
 ## Run the driver app
 
-From this directory, using Flutter 3.38.7 and Android SDK 36:
+From this directory, using Flutter 3.50+ (Dart 3.14):
 
 ```powershell
 flutter pub get
@@ -17,13 +17,13 @@ To use an Android phone or emulator, replace `chrome` with its device ID. On mac
 
 The app reads the project URL and publishable key from its existing configuration. To point a development build at another ChargeSpot deployment, pass `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_PUBLISHABLE_KEY=...`.
 
-For email links and social login on Android and iOS, allow `sa.chargespot.driver://auth/` under **Authentication → URL Configuration → Redirect URLs** in the configured Supabase project. For Chrome, allow the web origin used by Flutter. Use `--web-port=7357` for a stable local origin. Google and Apple sign-in also require enabling and configuring their OAuth providers in that project.
+For email reset links on Android and iOS, allow `sa.chargespot.driver://auth/` under **Authentication → URL Configuration → Redirect URLs** in the configured Supabase project. For Chrome, allow the web origin used by Flutter. Use `--web-port=7357` for a stable local origin.
 
 ## Folder Map (`lib/`)
 
 ```text
 phone_app/lib/
-├── main.dart                     # App startup, Supabase init, auth gate & 4-tab bottom bar
+├── main.dart                     # App startup, Supabase init, auth gate, Arabic toggle & 5-tab bottom bar
 ├── data/                         # [Infrastructure Layer]
 │   ├── supabase_client.dart      # Supabase URL/key config, refresh constants & shared client
 │   ├── models.dart               # Driver-side Class Diagram models & enums

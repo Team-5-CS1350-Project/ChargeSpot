@@ -1,8 +1,8 @@
-# ChargeSpot — Team Starter Guide (Sprint 3)
+# ChargeSpot — EV Charging Station Management System (Sprint 3)
 
 > **Course:** CS 1350 — Software Engineering 1 | **Group 5 (Section 172)**
 > **Team:** Mustafa AL-ashraf (Team Leader), Riyad AL-zahrani, Sultan AL-qumaya, Abdullah AL-hammad
-> **Note:** This repo currently contains the **project structure and TODO notes (no code yet)** so everyone knows where every feature belongs before we start coding.
+> **Status:** All Backend, Driver Mobile App (`phone_app`), Admin Web Dashboard (`web_dashboard`), and IoT Simulator features are implemented. See [TEAM_NOTES.md](TEAM_NOTES.md) and [docs/setup_and_demo_guide.md](docs/setup_and_demo_guide.md) to run.
 
 ---
 

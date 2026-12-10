@@ -28,6 +28,6 @@ web_dashboard/lib/
 
 ## Quick Notes for `web_dashboard` Developers
 1. **Strict Role Guard (`AUTH-1`):** Reject any `Driver` or `Suspended` account at login and route level.
-2. **Fast Loading (`NFR-4`):** Call backend SQL RPCs (`backend/rpc_functions.sql`) so overview & reports respond in **< 3 seconds**.
+2. **Fast Loading (`NFR-4`):** Parallel Supabase queries in `lib/services/analytics_report_service.dart` backed by DB indexes in `backend/schema.sql` keep overview & reports under **3 seconds**.
 3. **Read-Only Audits (`STN-6`):** Audit history is strictly read-only in the UI.
 4. **Build Order:** Finish `HIGH` stories first (`AUTH-1`, `STN-1`, `DSH-4`, `DSH-2`), then `MEDIUM` (`DSH-1`, `IOT-3`, `DSH-5`, `STN-6`, `RPT-1`, `RPT-2`, `DSH-3`, `RPT-3`, `AUTH-3`), then `OPTIONAL` (`RPT-4` CSV/PDF export).

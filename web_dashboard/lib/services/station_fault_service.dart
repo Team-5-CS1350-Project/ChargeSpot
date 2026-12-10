@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../data/models.dart';
 import '../data/supabase_client.dart';
 
@@ -62,13 +64,46 @@ class StationFaultService {
   Future<void> deleteCharger(int id) =>
       supabase.from('chargers').delete().eq('charger_id', id);
 
-  Stream<List<Charger>> watchFlaggedChargers() => supabase
-      .from('chargers')
-      .stream(primaryKey: ['charger_id'])
-      .map((rows) => rows
-          .map(Charger.fromJson)
-          .where((c) => c.isFlagged || c.status == 'OutOfService')
+  Stream<List<Charger>> watchFlaggedChargers() {
+    late final StreamController<List<Charger>> controller;
+    StreamSubscription<List<Map<String, dynamic>>>? sub;
+    Timer? ticker;
+    List<Charger>? latest;
+
+    void emitFiltered() {
+      if (latest == null || controller.isClosed) return;
+      controller.add(latest!
+          .where((c) =>
+              c.isFlagged ||
+              c.status == 'OutOfService' ||
+              c.isStale(AppConfig.staleHeartbeatThreshold))
           .toList());
+    }
+
+    controller = StreamController<List<Charger>>(
+      onListen: () {
+        sub = supabase
+            .from('chargers')
+            .stream(primaryKey: ['charger_id'])
+            .listen(
+              (rows) {
+                latest = rows.map(Charger.fromJson).toList();
+                emitFiltered();
+              },
+              onError: controller.addError,
+            );
+        ticker = Timer.periodic(
+          AppConfig.faultAlertRefreshInterval,
+          (_) => emitFiltered(),
+        );
+      },
+      onCancel: () async {
+        ticker?.cancel();
+        await sub?.cancel();
+      },
+    );
+    return controller.stream;
+  }
 
   Future<void> updateFaultStatus(
     int chargerId, {
@@ -89,13 +124,17 @@ class StationFaultService {
       updateFaultStatus(chargerId, status: 'Available', isFlagged: false);
 
   Future<List<AuditLogEntry>> getAuditHistory() async {
-    final (sLogs, cLogs) = await (
+    final (sLogs, cLogs, users) = await (
       supabase.from('station_change_logs').select().order('changed_at', ascending: false).limit(100),
       supabase.from('charger_change_logs').select().order('changed_at', ascending: false).limit(100),
+      supabase.from('users').select('id, full_name, email'),
     ).wait;
+    final names = {
+      for (final u in users) u['id'] as String: '${u['full_name']} (${u['email']})',
+    };
     return [
-      ...sLogs.map((r) => AuditLogEntry.fromJson(r, 'Station')),
-      ...cLogs.map((r) => AuditLogEntry.fromJson(r, 'Charger')),
+      ...sLogs.map((r) => AuditLogEntry.fromJson(r, 'Station', names: names)),
+      ...cLogs.map((r) => AuditLogEntry.fromJson(r, 'Charger', names: names)),
     ]..sort((a, b) => b.changedAt.compareTo(a.changedAt));
   }
 }

@@ -42,12 +42,21 @@ class _AdminAuthGateState extends State<_AdminAuthGate> {
   final _auth = AdminAuthService();
   StreamSubscription<AuthState>? _sub;
   late Future<UserRecord?> _admin = _check();
+  bool _recovering = false;
 
   @override
   void initState() {
     super.initState();
-    _sub = supabase.auth.onAuthStateChange.listen((_) {
-      if (mounted) setState(() => _admin = _check());
+    _sub = supabase.auth.onAuthStateChange.listen((state) {
+      if (!mounted) return;
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        setState(() => _recovering = true);
+      } else {
+        setState(() {
+          _recovering = false;
+          _admin = _check();
+        });
+      }
     });
   }
 
@@ -65,19 +74,58 @@ class _AdminAuthGateState extends State<_AdminAuthGate> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<UserRecord?>(
-    future: _admin,
-    builder: (context, snap) {
-      if (snap.connectionState != ConnectionState.done && !snap.hasData) {
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
-      }
-      final admin = snap.data;
-      if (admin == null) {
-        return AdminLoginScreen(onSignedIn: () => setState(() => _admin = _check()));
-      }
-      return _AdminShell(admin: admin);
-    },
-  );
+  Widget build(BuildContext context) {
+    if (_recovering) {
+      return AdminLoginScreen(
+        recovering: true,
+        onSignedIn: () => setState(() {
+          _recovering = false;
+          _admin = _check();
+        }),
+      );
+    }
+    return FutureBuilder<UserRecord?>(
+      future: _admin,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done && !snap.hasData) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snap.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off, size: 48, color: kOrange),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Could not verify admin session: ${snap.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => setState(() {
+                        _admin = _check();
+                      }),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        final admin = snap.data;
+        if (admin == null) {
+          return AdminLoginScreen(onSignedIn: () => setState(() { _admin = _check(); }));
+        }
+        return _AdminShell(admin: admin);
+      },
+    );
+  }
 }
 
 class _AdminShell extends StatefulWidget {

@@ -1,4 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../data/csv_export.dart';
 import '../data/models.dart';
 import '../services/analytics_report_service.dart';
 import 'ui_helpers.dart';
@@ -62,6 +64,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (mounted) setState(() => _saving = false);
   }
 
+  Future<void> _exportCsv(UsageReport r) async {
+    final csv = _service.reportToCsv(r);
+    final file = 'chargespot_${r.reportType.toLowerCase()}_${formatDate(r.periodStart)}.csv';
+    final downloaded = downloadCsvFile(file, csv);
+    await Clipboard.setData(ClipboardData(text: csv));
+    if (mounted) {
+      notifyUser(
+        context,
+        downloaded ? 'Downloaded $file (and copied CSV).' : 'CSV report copied to clipboard.',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
@@ -94,6 +109,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
         future: _report,
         onRetry: _reload,
         builder: (r) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: () => _exportCsv(r),
+              icon: const Icon(Icons.download_outlined, size: 18),
+              label: const Text('Export CSV'),
+            ),
+          ),
+          const SizedBox(height: 10),
           kpiRow([
             KpiCard(title: 'Sessions', value: '${r.totalSessions}', icon: Icons.bolt),
             KpiCard(title: 'Total Energy', value: formatKwh(r.totalEnergyKWh), icon: Icons.battery_charging_full, accent: Colors.blue.shade700),

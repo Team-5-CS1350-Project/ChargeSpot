@@ -1,8 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phone_app/data/models.dart';
 import 'package:phone_app/screens/auth_screen.dart';
+import 'package:phone_app/screens/charging_screen.dart';
+import 'package:phone_app/screens/my_reservations_screen.dart';
 import 'package:phone_app/screens/reserve_slot_screen.dart';
+import 'package:phone_app/screens/stations_screen.dart';
 import 'package:phone_app/screens/ui_helpers.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -72,5 +76,83 @@ void main() {
     await tester.scrollUntilVisible(bookings, 150);
     await tester.tap(bookings);
     expect(done, isTrue);
+  });
+
+  test('calculateSessionCost rounds to 2 decimals [CHG-4]', () {
+    expect(calculateSessionCost(12.345, 1.85), 22.84);
+    expect(calculateSessionCost(24.0, 1.85), 44.40);
+  });
+
+  test('station compatibility filter and filtered price sort [SRC-4, SRC-5]', () {
+    final s1 = Station(
+      stationId: 1,
+      name: 'Alpha',
+      address: 'Riyadh',
+      latitude: 24.71,
+      longitude: 46.67,
+      status: 'Active',
+      chargers: const [
+        Charger(chargerId: 1, stationId: 1, portId: 'A1', connectorType: 'Type2', currentType: 'AC', pricePerKWh: 1.00, status: 'Available', isFlagged: false),
+        Charger(chargerId: 2, stationId: 1, portId: 'A2', connectorType: 'CCS2', currentType: 'DC', pricePerKWh: 2.20, status: 'Available', isFlagged: false),
+      ],
+    );
+    final s2 = Station(
+      stationId: 2,
+      name: 'Beta',
+      address: 'Riyadh',
+      latitude: 24.80,
+      longitude: 46.70,
+      status: 'Active',
+      chargers: const [
+        Charger(chargerId: 3, stationId: 2, portId: 'B1', connectorType: 'CCS2', currentType: 'DC', pricePerKWh: 1.50, status: 'Available', isFlagged: false),
+      ],
+    );
+    final sorted = filterAndSortStations(
+      [s1, s2],
+      origin: const LatLng(24.71, 46.67),
+      vehicleConnector: 'CCS2',
+      compatibleOnly: true,
+      sortByPrice: true,
+    );
+    expect(sorted.map((s) => s.name).toList(), ['Beta', 'Alpha']);
+  });
+
+  test('reservation reminder warns before start and during grace period [RSV-7]', () {
+    final now = DateTime(2026, 12, 9, 12, 0);
+    final soon = Reservation(
+      reservationId: 1,
+      driverId: 'd',
+      chargerId: 1,
+      startTime: now.add(const Duration(minutes: 20)),
+      endTime: now.add(const Duration(hours: 1, minutes: 20)),
+      checkInDeadline: now.add(const Duration(minutes: 35)),
+      status: 'Confirmed',
+      quotedPricePerKWh: 1.5,
+      bookingReference: 'CS-1',
+      stationName: 'KAFD Hub',
+    );
+    expect(buildReservationReminder([soon], now, 30), contains('starts in 20 min'));
+    expect(buildReservationReminder([soon], now, 15), isNull);
+  });
+
+  testWidgets('ReceiptDetails displays station, duration, kWh, rate, total & ref [CHG-6]', (tester) async {
+    final receipt = PaymentReceipt(
+      receiptId: 9,
+      paymentReference: 'PAY-1-ABCD',
+      status: 'Paid',
+      totalCost: 37.0,
+      energyKWh: 20.0,
+      rateApplied: 1.85,
+      stationName: 'KAFD SuperCharge Hub',
+      startedAt: DateTime(2026, 12, 9, 10, 0),
+      endedAt: DateTime(2026, 12, 9, 10, 30),
+    );
+    await tester.pumpWidget(
+      MaterialApp(theme: chargeTheme(), home: Scaffold(body: ReceiptDetails(receipt: receipt))),
+    );
+    expect(find.textContaining('KAFD SuperCharge Hub'), findsOneWidget);
+    expect(find.textContaining('PAY-1-ABCD'), findsOneWidget);
+    expect(find.textContaining('00:30:00'), findsOneWidget);
+    expect(find.text('37.00 SAR'), findsOneWidget);
   });
 }

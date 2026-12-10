@@ -337,6 +337,18 @@ BEGIN
       IF NOT (OLD.account_status = 'Active' AND NEW.account_status = 'Deactivated') THEN
         RAISE EXCEPTION 'Only SystemAdmin can change account status.';
       END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.reservations
+        WHERE driver_id = OLD.user_id AND status IN ('Confirmed', 'CheckedIn')
+      ) THEN
+        RAISE EXCEPTION 'Cancel or complete your active reservations before deactivating your account.';
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM public.charging_sessions
+        WHERE driver_id = OLD.user_id AND ended_at IS NULL
+      ) THEN
+        RAISE EXCEPTION 'End your active charging session before deactivating your account.';
+      END IF;
     END IF;
   END IF;
   NEW.updated_at := now();
@@ -389,6 +401,10 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- Only record admin-initiated changes; driver session RPCs and IoT ticks go to charger_status_events
+  IF NOT public.is_admin() THEN
+    RETURN COALESCE(NEW, OLD);
+  END IF;
   IF TG_OP = 'INSERT' THEN
     INSERT INTO public.charger_change_logs(charger_id, admin_id, change_type, old_value, new_value)
     VALUES (NEW.charger_id, auth.uid(), 'INSERT', NULL, to_jsonb(NEW)::text);
@@ -457,7 +473,9 @@ CREATE POLICY users_select_self_or_admin ON public.users
 
 DROP POLICY IF EXISTS users_update_self_or_admin ON public.users;
 CREATE POLICY users_update_self_or_admin ON public.users
-  FOR UPDATE USING ((id = auth.uid() AND public.is_active_user()) OR public.is_admin());
+  FOR UPDATE
+  USING ((id = auth.uid() AND public.is_active_user()) OR public.is_admin())
+  WITH CHECK (id = auth.uid() OR public.is_admin());
 
 -- vehicles (Drivers own records only [DRV-1])
 DROP POLICY IF EXISTS vehicles_driver_own ON public.vehicles;

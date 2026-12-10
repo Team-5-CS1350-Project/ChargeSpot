@@ -52,15 +52,6 @@ class AuthProfileService {
   Future<void> sendPasswordReset(String email) => supabase.auth
       .resetPasswordForEmail(email.trim(), redirectTo: _redirectUrl);
 
-  Future<void> signInWithProvider(OAuthProvider provider) async {
-    if (!await supabase.auth.signInWithOAuth(
-      provider,
-      redirectTo: _redirectUrl,
-    )) {
-      throw StateError('Could not open the provider sign-in page.');
-    }
-  }
-
   Future<void> updatePassword(String password) async {
     await supabase.auth.updateUser(UserAttributes(password: password));
   }
@@ -72,13 +63,23 @@ class AuthProfileService {
   );
 
   Future<void> deactivateAccount() async {
-    final active = await supabase
-        .from('reservations')
-        .select('reservation_id')
-        .eq('driver_id', _uid)
-        .inFilter('status', ['Confirmed', 'CheckedIn']);
-    if (active.isNotEmpty) {
+    final (activeRes, activeSessions) = await (
+      supabase
+          .from('reservations')
+          .select('reservation_id')
+          .eq('driver_id', _uid)
+          .inFilter('status', ['Confirmed', 'CheckedIn']),
+      supabase
+          .from('charging_sessions')
+          .select('session_id')
+          .eq('driver_id', _uid)
+          .isFilter('ended_at', null),
+    ).wait;
+    if (activeRes.isNotEmpty) {
       throw Exception('Cancel active reservations before deactivating.');
+    }
+    if (activeSessions.isNotEmpty) {
+      throw Exception('End your active charging session before deactivating.');
     }
     await supabase
         .from('users')
@@ -232,7 +233,7 @@ class AuthProfileService {
   Future<List<ChargingSession>> getChargingHistory() async {
     final rows = await supabase
         .from('charging_sessions')
-        .select('*, chargers(port_id, stations(name))')
+        .select('*, chargers(port_id, stations(name)), payments(status)')
         .eq('driver_id', _uid)
         .order('started_at', ascending: false);
     return rows.map(ChargingSession.fromJson).toList();

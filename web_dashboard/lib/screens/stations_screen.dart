@@ -104,7 +104,15 @@ class _StationsScreenState extends State<StationsScreen> {
   }
 
   Future<void> _delete(String label, Future<void> Function() fn) async {
-    if (!await confirmDialog(context, 'Delete $label?', action: 'Delete') || !mounted) return;
+    if (!await confirmDialog(
+          context,
+          'Delete $label?',
+          body: 'This permanently deletes $label and any linked chargers, reservations, charging sessions, and receipts.\n\nTo preserve financial history, edit the status to Inactive or OutOfService instead.',
+          action: 'Delete Permanently',
+        ) ||
+        !mounted) {
+      return;
+    }
     if (await runAction(context, fn, ok: '$label deleted.')) _reload();
   }
 
@@ -213,7 +221,7 @@ class _StationsScreenState extends State<StationsScreen> {
               return Card(
                 child: ListTile(
                   title: Text('${e.entityType} #${e.targetId ?? '-'} · ${e.changeType}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('When: ${formatDateTime(e.changedAt)} · Admin: ${e.adminId ?? 'System'}\nOld: ${clip(e.oldValue)}\nNew: ${clip(e.newValue)}'),
+                  subtitle: Text('When: ${formatDateTime(e.changedAt)} · Admin: ${e.adminLabel ?? 'System'}\nOld: ${clip(e.oldValue)}\nNew: ${clip(e.newValue)}'),
                 ),
               );
             },

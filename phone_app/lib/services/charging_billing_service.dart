@@ -8,9 +8,30 @@ import '../data/supabase_client.dart';
 
 class ChargingBillingService {
   Future<ChargingSession> checkIn(String bookingReference) async {
+    try {
+      final data = await supabase.rpc(
+        'rpc_check_in_reservation',
+        params: {'p_booking_reference': bookingReference.trim()},
+      );
+      return ChargingSession.fromJson(Map<String, dynamic>.from(data));
+    } catch (e) {
+      if (e.toString().toLowerCase().contains('expired')) {
+        try {
+          await supabase.rpc('rpc_expire_no_shows');
+        } catch (_) {}
+      }
+      rethrow;
+    }
+  }
+
+  /// Start a spontaneous walk-in charging session on an Available charger [CHG-8].
+  Future<ChargingSession> startWalkIn({
+    required int chargerId,
+    required int vehicleId,
+  }) async {
     final data = await supabase.rpc(
-      'rpc_check_in_reservation',
-      params: {'p_booking_reference': bookingReference.trim()},
+      'rpc_start_walk_in_session',
+      params: {'p_charger_id': chargerId, 'p_vehicle_id': vehicleId},
     );
     return ChargingSession.fromJson(Map<String, dynamic>.from(data));
   }
@@ -27,6 +48,40 @@ class ChargingBillingService {
         .limit(1)
         .maybeSingle();
     return row == null ? null : ChargingSession.fromJson(row);
+  }
+
+  /// Finds the latest completed session with a Failed payment so drivers can retry [CHG-5].
+  Future<(ChargingSession, PaymentReceipt)?> getLatestFailedPayment() async {
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return null;
+    final row = await supabase
+        .from('payments')
+        .select(
+          '*, charging_sessions!inner(*, chargers(port_id, stations(name)))',
+        )
+        .eq('status', 'Failed')
+        .eq('charging_sessions.driver_id', uid)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    if (row == null) return null;
+    final session = ChargingSession.fromJson(
+      Map<String, dynamic>.from(row['charging_sessions']),
+    );
+    final receipt = PaymentReceipt(
+      sessionId: session.sessionId,
+      paymentReference: row['payment_reference'],
+      status: row['status'] ?? 'Failed',
+      totalCost: (row['amount'] as num).toDouble(),
+      energyKWh: session.energyKWh,
+      rateApplied: session.rateApplied,
+      stationName: session.stationName,
+      portId: session.portId,
+      startedAt: session.startedAt,
+      endedAt: session.endedAt,
+      failureReason: row['failure_reason'],
+    );
+    return (session, receipt);
   }
 
   Future<ChargingSession> getSession(int sessionId) async {
@@ -61,22 +116,28 @@ class ChargingBillingService {
         'p_simulate_fail': simulateFail,
       },
     );
-    return PaymentReceipt.fromJson(Map<String, dynamic>.from(data));
+    return PaymentReceipt.fromJson({
+      'session_id': sessionId,
+      ...Map<String, dynamic>.from(data),
+    });
   }
 
   Future<PaymentReceipt?> getReceiptForSession(int sessionId) async {
     final row = await supabase
         .from('payments')
         .select(
-          '*, receipts(*), charging_sessions(energy_delivered_kwh, price_per_kwh_applied, chargers(port_id, stations(name)))',
+          '*, receipts(*), charging_sessions(started_at, ended_at, energy_delivered_kwh, price_per_kwh_applied, chargers(port_id, stations(name)))',
         )
         .eq('session_id', sessionId)
         .limit(1)
         .maybeSingle();
     if (row == null) return null;
     final s = row['charging_sessions'];
+    final rRaw = row['receipts'];
+    final rMap = rRaw is List ? (rRaw.isNotEmpty ? rRaw.first : null) : rRaw;
     return PaymentReceipt(
-      receiptId: (row['receipts']?['receipt_id'] as num?)?.toInt(),
+      receiptId: (rMap?['receipt_id'] as num?)?.toInt(),
+      sessionId: sessionId,
       paymentReference: row['payment_reference'],
       status: row['status'] ?? 'Pending',
       totalCost: (row['amount'] as num).toDouble(),
@@ -84,8 +145,10 @@ class ChargingBillingService {
       rateApplied: (s?['price_per_kwh_applied'] as num?)?.toDouble() ?? 0,
       stationName: s?['chargers']?['stations']?['name'],
       portId: s?['chargers']?['port_id'],
-      issuedAt: row['receipts']?['issued_at'] != null
-          ? DateTime.parse(row['receipts']['issued_at'])
+      startedAt: s?['started_at'] != null ? DateTime.parse(s['started_at']) : null,
+      endedAt: s?['ended_at'] != null ? DateTime.parse(s['ended_at']) : null,
+      issuedAt: rMap?['issued_at'] != null
+          ? DateTime.parse(rMap['issued_at'])
           : null,
       failureReason: row['failure_reason'],
     );

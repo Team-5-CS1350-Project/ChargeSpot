@@ -106,13 +106,21 @@ class ChargingSession {
   final int sessionId, chargerId;
   final int? reservationId;
   final String driverId;
-  final String? stationName, portId;
+  final String? stationName, portId, paymentStatus;
   final DateTime startedAt;
   final DateTime? endedAt;
   final double energyKWh, rateApplied, totalCost;
-  const ChargingSession({required this.sessionId, this.reservationId, required this.driverId, required this.chargerId, required this.startedAt, this.endedAt, required this.energyKWh, required this.rateApplied, required this.totalCost, this.stationName, this.portId});
+  const ChargingSession({required this.sessionId, this.reservationId, required this.driverId, required this.chargerId, required this.startedAt, this.endedAt, required this.energyKWh, required this.rateApplied, required this.totalCost, this.stationName, this.portId, this.paymentStatus});
 
   bool get isActive => endedAt == null;
+
+  static String? _parsePaymentStatus(dynamic raw) {
+    if (raw is Map<String, dynamic>) return raw['status'] as String?;
+    if (raw is List && raw.isNotEmpty && raw.first is Map<String, dynamic>) {
+      return (raw.first as Map<String, dynamic>)['status'] as String?;
+    }
+    return null;
+  }
 
   factory ChargingSession.fromJson(Map<String, dynamic> j) => ChargingSession(
     sessionId: (j['session_id'] as num).toInt(), reservationId: (j['reservation_id'] as num?)?.toInt(),
@@ -123,24 +131,48 @@ class ChargingSession {
     rateApplied: (j['price_per_kwh_applied'] as num).toDouble(),
     totalCost: (j['total_cost'] as num?)?.toDouble() ?? 0,
     stationName: j['chargers']?['stations']?['name'], portId: j['chargers']?['port_id'],
+    paymentStatus: _parsePaymentStatus(j['payments']),
   );
 }
 
 class PaymentReceipt {
-  final int? receiptId;
+  final int? receiptId, sessionId;
   final String paymentReference, status;
   final double totalCost, energyKWh, rateApplied;
   final String? stationName, portId, failureReason;
-  final DateTime? issuedAt;
-  const PaymentReceipt({this.receiptId, required this.paymentReference, required this.status, required this.totalCost, required this.energyKWh, required this.rateApplied, this.stationName, this.portId, this.issuedAt, this.failureReason});
+  final DateTime? issuedAt, startedAt, endedAt;
+  const PaymentReceipt({
+    this.receiptId,
+    this.sessionId,
+    required this.paymentReference,
+    required this.status,
+    required this.totalCost,
+    required this.energyKWh,
+    required this.rateApplied,
+    this.stationName,
+    this.portId,
+    this.issuedAt,
+    this.startedAt,
+    this.endedAt,
+    this.failureReason,
+  });
+
+  Duration? get duration =>
+      (startedAt != null && endedAt != null) ? endedAt!.difference(startedAt!) : null;
 
   factory PaymentReceipt.fromJson(Map<String, dynamic> j) => PaymentReceipt(
-    receiptId: (j['receipt_id'] as num?)?.toInt(), paymentReference: j['payment_reference'],
+    receiptId: (j['receipt_id'] as num?)?.toInt(),
+    sessionId: (j['session_id'] as num?)?.toInt(),
+    paymentReference: j['payment_reference'],
     status: j['status'] ?? 'Pending',
     totalCost: ((j['total_cost'] ?? j['amount']) as num?)?.toDouble() ?? 0,
     energyKWh: (j['energy_kwh'] as num?)?.toDouble() ?? 0,
     rateApplied: (j['rate_applied'] as num?)?.toDouble() ?? 0,
-    stationName: j['station_name'], portId: j['port_id'], failureReason: j['reason'],
+    stationName: j['station_name'],
+    portId: j['port_id'],
+    failureReason: j['reason'],
     issuedAt: j['issued_at'] != null ? DateTime.parse(j['issued_at']) : null,
+    startedAt: j['started_at'] != null ? DateTime.parse(j['started_at']) : null,
+    endedAt: j['ended_at'] != null ? DateTime.parse(j['ended_at']) : null,
   );
 }

@@ -19,14 +19,14 @@
 ## 2. Current Implementation Status
 
 ### Built & Ready
-- **Backend (`backend/`):** All 15 tables, RLS security rules, read-only audit triggers, 6 transactional SQL RPCs, seed data, and Python IoT simulator (`backend/charger_simulator.py`).
-- **Driver Mobile App (`phone_app/lib/`):** All core & medium stories built — Auth/Reset (`AUTH-1`, `AUTH-3`), Vehicles & Payment Methods (`DRV-1`), Station Map/List/Filters/Sort/Favorites (`SRC-1`, `SRC-4..6`, `IOT-4`), 3-Step Reserve/Modify/Cancel (`RSV-1`, `RSV-4`, `RSV-5`), QR Check-In, Live Charging, Payment Retry & Receipts (`CHG-1`, `CHG-5..7`), and History (`DRV-3`).
-- **Admin Web Dashboard (`web_dashboard/lib/`):** All core & medium stories built — SystemAdmin Login & Role Guard (`AUTH-1`, `AUTH-3`), Overview KPIs/Utilization/Trends (`DSH-1..3`), Stations & Chargers CRUD + Read-Only Audit Logs (`STN-1`, `STN-6`), Live Fault Alerts & Recovery (`IOT-3`, `DSH-5`), Driver Account Suspension/Reactivation (`DSH-4`), and Daily/Weekly/Monthly Reports & Utilization Ranking (`RPT-1..3`).
+- **Backend (`backend/`):** All 15 tables, RLS security rules, read-only audit triggers, 7 transactional SQL RPCs (including walk-in `CHG-8`), seed data, and Python IoT simulator (`backend/charger_simulator.py`).
+- **Driver Mobile App (`phone_app/lib/`):** All high, medium & optional stories built — Auth/Reset (`AUTH-1`, `AUTH-3`), Vehicles, Payment Methods & Account Deactivation (`DRV-1`, `DRV-4`), Station Map/List/Filters/Sort/Favorites/Live Status (`SRC-1`, `SRC-4..6`, `IOT-4`), 3-Step Reserve/Modify/Cancel & Reminders (`RSV-1`, `RSV-4`, `RSV-5`, `RSV-7`), QR Check-In, Walk-In Charging, Live Charging, Payment Retry & Digital Receipts (`CHG-1`, `CHG-5..8`), History (`DRV-3`), and Arabic RTL toggle (`NFR-1`).
+- **Admin Web Dashboard (`web_dashboard/lib/`):** All high, medium & optional stories built — SystemAdmin Login, Role Guard & Password Recovery (`AUTH-1`, `AUTH-3`), Overview KPIs, Utilization & Trend Chart (`DSH-1..3`), Stations & Chargers CRUD + Read-Only Audit Logs (`STN-1`, `STN-6`), Live Fault & Stale-Signal Alerts (`IOT-3`, `DSH-5`), Driver Account Suspension/Reactivation + Status Audit Log (`DSH-4`), and Daily/Weekly/Monthly Reports, Utilization Ranking & CSV Export (`RPT-1..4`).
 
 ### Final Demo Tasks Remaining
-- Execute live manual test cases in `docs/test_plan.md` (`TC-01..TC-14`).
-- Complete one Supabase backup/restore proof in `docs/setup_and_demo_guide.md` (`NFR-3`).
-- Rehearse live demo and tag the final GitHub release (`S3-02`, `S3-03`).
+- Run final multi-device / multi-browser check (`NFR-8`) and record demo-period uptime (`NFR-6`) in `docs/test_plan.md`.
+- Re-run `backend/schema.sql` & `backend/rpc_functions.sql` (and optionally refresh `backend/seed_data.sql`) in Supabase SQL Editor right before presentation so `Sessions Today` and upcoming booking `CS-SEED-006` are fresh.
+- Commit final changes, rehearse live demo, and tag the GitHub release (`S3-02`, `S3-03`).
 
 ---
 

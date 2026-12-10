@@ -29,4 +29,15 @@ class UserAdminService {
       .from('users')
       .update({'account_status': 'Active'})
       .eq('id', userId);
+
+  Future<List<UserStatusAuditEntry>> getUserStatusAuditLogs() async {
+    final (logs, users) = await (
+      supabase.from('user_status_audit_logs').select().order('changed_at', ascending: false).limit(100),
+      supabase.from('users').select('id, full_name, email'),
+    ).wait;
+    final names = {
+      for (final u in users) u['id'] as String: '${u['full_name']} (${u['email']})',
+    };
+    return logs.map((r) => UserStatusAuditEntry.fromJson(r, names: names)).toList();
+  }
 }
